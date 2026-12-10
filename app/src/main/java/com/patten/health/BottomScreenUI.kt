@@ -1,6 +1,7 @@
 package com.patten.health
 
 import android.widget.Toast
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +15,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,13 +90,57 @@ fun BottomScreenEntry(
         modifier = Modifier
             .fillMaxSize()
             .background(BgLight)
-            .padding(10.dp)
     ) {
+        // 下屏纯净马卡龙几何色块与柔和波浪（与上屏视觉语言完全统一）
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x66FCE4A6), Color.Transparent),
+                    center = Offset(w * 0.06f, h * 0.12f),
+                    radius = w * 0.32f
+                ),
+                radius = w * 0.32f,
+                center = Offset(w * 0.06f, h * 0.12f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x66BCE6D4), Color.Transparent),
+                    center = Offset(w * 0.94f, h * 0.14f),
+                    radius = w * 0.34f
+                ),
+                radius = w * 0.34f,
+                center = Offset(w * 0.94f, h * 0.14f)
+            )
+            val wavePath = Path().apply {
+                moveTo(0f, h * 0.80f)
+                cubicTo(
+                    w * 0.35f, h * 0.70f,
+                    w * 0.70f, h * 0.92f,
+                    w, h * 0.78f
+                )
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(
+                path = wavePath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0x45E5DFF7), Color(0x70E5DFF7)),
+                    startY = h * 0.70f,
+                    endY = h
+                )
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(12.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(CardWhite)
+                .background(CardWhite.copy(alpha = 0.94f))
                 .border(
                     width = if (editingRecord != null) 2.dp else 0.dp,
                     color = if (editingRecord != null) LineOrange else Color.Transparent,
@@ -101,7 +149,6 @@ fun BottomScreenEntry(
                 .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 顶部标题与日期时间
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -157,7 +204,6 @@ fun BottomScreenEntry(
                 }
             }
 
-            // 1. 测糖场景（重点放大字号至 14.sp，胶囊高度增至 42.dp）
             Column {
                 Text("1. 测糖场景 / Meal Period", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -190,7 +236,6 @@ fun BottomScreenEntry(
                 }
             }
 
-            // 2. 血糖数值 & 3. 用药情况
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -382,7 +427,6 @@ fun BottomScreenEntry(
                 }
             }
 
-            // 4. 快速备注标签
             Column {
                 Text("4. 快速备注 / Quick Tags", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -424,7 +468,6 @@ fun BottomScreenEntry(
                 }
             }
 
-            // 底部主操作按钮
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
