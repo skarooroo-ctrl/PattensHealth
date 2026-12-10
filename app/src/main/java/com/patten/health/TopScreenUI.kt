@@ -132,12 +132,14 @@ fun TopScreenDashboard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(id = R.drawable.pattens_logo),
-                        contentDescription = "Patten Go Logo",
-                        modifier = Modifier.height(52.dp),
-                        contentScale = ContentScale.Fit
-                    )
+                 Image(
+                     painter = painterResource(id = R.drawable.pattens_logo),
+                     contentDescription = "Patten Go Logo",
+                     modifier = Modifier
+                         .height(56.dp)
+                         .widthIn(min = 140.dp, max = 220.dp),
+                     contentScale = ContentScale.FillHeight
+                 )
                     Spacer(modifier = Modifier.width(12.dp))
                     Surface(
                         color = NavyPrimary.copy(alpha = 0.08f),
