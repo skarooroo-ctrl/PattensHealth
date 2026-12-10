@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -129,6 +130,55 @@ fun TopScreenDashboard(
             .fillMaxSize()
             .background(BgLight)
     ) {
+        // 参照 MindfulMe 参考图的纯净马卡龙几何色块与柔和波浪（零图案、零图片依赖、耐看治愈）
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            // 1. 左上角柔和暖杏黄几何圆弧
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x66FCE4A6), Color(0x1AFCE4A6), Color.Transparent),
+                    center = Offset(w * 0.04f, h * 0.06f),
+                    radius = w * 0.28f
+                ),
+                radius = w * 0.28f,
+                center = Offset(w * 0.04f, h * 0.06f)
+            )
+
+            // 2. 右上角柔和鼠尾草薄荷绿几何圆弧
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x66BCE6D4), Color(0x1ABCE6D4), Color.Transparent),
+                    center = Offset(w * 0.96f, h * 0.10f),
+                    radius = w * 0.30f
+                ),
+                radius = w * 0.30f,
+                center = Offset(w * 0.96f, h * 0.10f)
+            )
+
+            // 3. 底部柔和薰衣草浅紫几何波浪带（与参考图底部呼应）
+            val wavePath = Path().apply {
+                moveTo(0f, h * 0.82f)
+                cubicTo(
+                    w * 0.30f, h * 0.72f,
+                    w * 0.65f, h * 0.92f,
+                    w, h * 0.80f
+                )
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(
+                path = wavePath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0x45E5DFF7), Color(0x70E5DFF7)),
+                    startY = h * 0.72f,
+                    endY = h
+                )
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -153,7 +203,7 @@ fun TopScreenDashboard(
 
                 val latestHigh = records.firstOrNull { evaluateGlucoseStatus(it.mealPeriod, it.glucose) == "偏高" }
                 Surface(
-                    color = CardWhite,
+                    color = CardWhite.copy(alpha = 0.95f),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = 1.dp
                 ) {
@@ -195,7 +245,7 @@ fun TopScreenDashboard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(0.62f),
-                        color = CardWhite,
+                        color = CardWhite.copy(alpha = 0.95f),
                         shape = RoundedCornerShape(16.dp),
                         shadowElevation = 1.dp
                     ) {
@@ -386,7 +436,7 @@ fun TopScreenDashboard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(0.38f),
-                        color = CardWhite,
+                        color = CardWhite.copy(alpha = 0.95f),
                         shape = RoundedCornerShape(16.dp),
                         shadowElevation = 1.dp
                     ) {
@@ -450,7 +500,7 @@ fun TopScreenDashboard(
                     modifier = Modifier
                         .weight(0.52f)
                         .fillMaxHeight(),
-                    color = CardWhite,
+                    color = CardWhite.copy(alpha = 0.95f),
                     shape = RoundedCornerShape(16.dp),
                     shadowElevation = 1.dp
                 ) {
