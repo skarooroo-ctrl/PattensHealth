@@ -48,6 +48,7 @@ val LineBlue = Color(0xFF5B8FF9)
 @Composable
 fun TopScreenDashboard(
     records: List<HealthRecord>,
+    onEditRecord: (HealthRecord) -> Unit,
     onDeleteRecord: (HealthRecord) -> Unit,
     onExportAll: suspend () -> List<HealthRecord>
 ) {
@@ -62,6 +63,9 @@ fun TopScreenDashboard(
     var showExportRangeDialog by remember { mutableStateOf(false) }
     var exportRangeOption by remember { mutableStateOf("30D") }
     var pendingExportRecords by remember { mutableStateOf<List<HealthRecord>>(emptyList()) }
+
+    // 记录当前展开三点菜单的条目 ID
+    var expandedMenuRecordId by remember { mutableStateOf<Int?>(null) }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
@@ -121,7 +125,6 @@ fun TopScreenDashboard(
                 .background(BgLight)
                 .padding(14.dp)
         ) {
-            // 顶部栏
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -132,7 +135,7 @@ fun TopScreenDashboard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
                         painter = painterResource(id = R.drawable.pattens_logo),
-                        contentDescription = "Patten's Health Logo",
+                        contentDescription = "Patten Go Logo",
                         modifier = Modifier.height(52.dp),
                         contentScale = ContentScale.Fit
                     )
@@ -181,12 +184,10 @@ fun TopScreenDashboard(
                 }
             }
 
-            // 主体左右两栏
             Row(
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 左侧栏：近7天趋势 + 每周用药追踪
                 Column(
                     modifier = Modifier
                         .weight(0.48f)
@@ -263,7 +264,6 @@ fun TopScreenDashboard(
                                     return h - ((clamped - minVal) / (maxVal - minVal)) * h
                                 }
 
-                                // 8年糖友安全达标绿色背景带 (4.4 ~ 10.0 mmol/L)
                                 val topNormal = yFor(10.0f)
                                 val bottomNormal = yFor(4.4f)
                                 drawRect(
@@ -447,7 +447,6 @@ fun TopScreenDashboard(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // 纯触控日期筛选栏（不再弹输入法）
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -601,16 +600,47 @@ fun TopScreenDashboard(
                                             )
                                         }
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        IconButton(
-                                            onClick = { onDeleteRecord(item) },
-                                            modifier = Modifier.size(22.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Close,
-                                                contentDescription = "删除",
-                                                tint = Color(0xFF94A3B8),
-                                                modifier = Modifier.size(14.dp)
-                                            )
+
+                                        // 竖排三点更多操作按钮（修改 / 删除）
+                                        Box {
+                                            IconButton(
+                                                onClick = { expandedMenuRecordId = item.id },
+                                                modifier = Modifier.size(26.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.MoreVert,
+                                                    contentDescription = "更多操作",
+                                                    tint = Color(0xFF64748B),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+
+                                            DropdownMenu(
+                                                expanded = expandedMenuRecordId == item.id,
+                                                onDismissRequest = { expandedMenuRecordId = null }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("修改", fontSize = 13.sp, color = NavyPrimary, fontWeight = FontWeight.Bold) },
+                                                    leadingIcon = {
+                                                        Icon(Icons.Default.Edit, contentDescription = null, tint = NavyPrimary, modifier = Modifier.size(16.dp))
+                                                    },
+                                                    onClick = {
+                                                        expandedMenuRecordId = null
+                                                        onEditRecord(item)
+                                                        Toast.makeText(context, "已在下屏加载该记录，请直接修改", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("删除", fontSize = 13.sp, color = HighCoral, fontWeight = FontWeight.Bold) },
+                                                    leadingIcon = {
+                                                        Icon(Icons.Default.Delete, contentDescription = null, tint = HighCoral, modifier = Modifier.size(16.dp))
+                                                    },
+                                                    onClick = {
+                                                        expandedMenuRecordId = null
+                                                        onDeleteRecord(item)
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -621,7 +651,6 @@ fun TopScreenDashboard(
             }
         }
 
-        // 弹窗 1：纯触控日期选择弹窗
         if (showDatePickerDialog) {
             Box(
                 modifier = Modifier
@@ -708,7 +737,6 @@ fun TopScreenDashboard(
             }
         }
 
-        // 弹窗 2：导出时间段选择 + 系统保存路径选择器
         if (showExportRangeDialog) {
             Box(
                 modifier = Modifier
