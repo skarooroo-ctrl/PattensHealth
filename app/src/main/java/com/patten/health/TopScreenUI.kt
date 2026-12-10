@@ -107,7 +107,7 @@ fun TopScreenDashboard(
                 Image(
                     painter = painterResource(id = R.drawable.pattens_logo),
                     contentDescription = "Patten's Health Logo",
-                    modifier = Modifier.height(32.dp),
+                    modifier = Modifier.height(52.dp),
                     contentScale = ContentScale.Fit
                 )
                 Spacer(modifier = Modifier.width(10.dp))
