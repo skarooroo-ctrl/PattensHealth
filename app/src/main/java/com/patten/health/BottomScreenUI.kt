@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
@@ -34,7 +35,6 @@ fun BottomScreenEntry(
     val mealOptions = listOf("空腹", "早餐后", "午餐前", "午餐后", "晚餐前", "晚餐后", "睡前", "随机")
     val tagOptions = listOf("无异常", "饮食多糖", "运动后", "身体不适", "测前饮水", "补充记录")
 
-    // 与上屏一致的清爽马卡龙底色
     fun pastelColorForTag(tag: String): Color = when (tag) {
         "无异常" -> Color(0xFFE4F4EE)
         "饮食多糖" -> Color(0xFFFEF0DF)
@@ -86,7 +86,7 @@ fun BottomScreenEntry(
         modifier = Modifier
             .fillMaxSize()
             .background(BgLight)
-            .padding(12.dp)
+            .padding(10.dp)
     ) {
         Column(
             modifier = Modifier
@@ -101,6 +101,7 @@ fun BottomScreenEntry(
                 .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
+            // 顶部标题与日期时间
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -109,7 +110,7 @@ fun BottomScreenEntry(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = if (editingRecord != null) "修改已登记记录 / Edit Entry" else "新建记录 / New Log Entry",
-                        fontSize = 16.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (editingRecord != null) LineOrange else TextDark
                     )
@@ -122,9 +123,9 @@ fun BottomScreenEntry(
                             Text(
                                 text = "编辑模式",
                                 color = LineOrange,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -141,14 +142,14 @@ fun BottomScreenEntry(
                     }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, tint = TextDark, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Default.Schedule, contentDescription = null, tint = TextDark, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "$currentDateStr  $currentTimeStr",
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextDark
                         )
@@ -156,8 +157,9 @@ fun BottomScreenEntry(
                 }
             }
 
+            // 1. 测糖场景（重点放大字号至 14.sp，胶囊高度增至 42.dp）
             Column {
-                Text("1. 测糖场景 / Meal Period", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                Text("1. 测糖场景 / Meal Period", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -168,31 +170,35 @@ fun BottomScreenEntry(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(34.dp)
-                                .clip(RoundedCornerShape(18.dp))
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(21.dp))
                                 .background(if (active) NavyPrimary else BgLight)
                                 .clickable { selectedMeal = meal },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = if (active) "✓ $meal" else meal,
-                                fontSize = 11.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = if (active) Color.White else TextDark
+                                text = meal,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (active) Color.White else TextDark,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip
                             )
                         }
                     }
                 }
             }
 
+            // 2. 血糖数值 & 3. 用药情况
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(145.dp),
+                    .height(152.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column(modifier = Modifier.weight(0.52f)) {
-                    Text("2. 血糖数值 / Blood Glucose", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                    Text("2. 血糖数值 / Blood Glucose", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                     Spacer(modifier = Modifier.height(6.dp))
                     Surface(
                         modifier = Modifier.fillMaxSize(),
@@ -211,7 +217,7 @@ fun BottomScreenEntry(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(48.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFFEDE8DF))
                                         .clickable {
@@ -219,7 +225,7 @@ fun BottomScreenEntry(
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("-0.1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                    Text("-0.1", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                                 }
 
                                 Row(
@@ -231,22 +237,23 @@ fun BottomScreenEntry(
                                 ) {
                                     Text(
                                         text = String.format(Locale.US, "%.1f", glucoseValue),
-                                        fontSize = 36.sp,
+                                        fontSize = 42.sp,
                                         fontWeight = FontWeight.Black,
                                         color = TextDark
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "mmol/L",
-                                        fontSize = 12.sp,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = TextSecondary,
-                                        modifier = Modifier.padding(bottom = 6.dp)
+                                        modifier = Modifier.padding(bottom = 7.dp)
                                     )
                                 }
 
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(48.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFFEDE8DF))
                                         .clickable {
@@ -254,7 +261,7 @@ fun BottomScreenEntry(
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("+0.1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                    Text("+0.1", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                                 }
                             }
 
@@ -278,9 +285,9 @@ fun BottomScreenEntry(
                                 Text(
                                     text = statusLabel,
                                     color = statusColor,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -288,7 +295,7 @@ fun BottomScreenEntry(
                 }
 
                 Column(modifier = Modifier.weight(0.48f)) {
-                    Text("3. 用药情况 / Medication", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                    Text("3. 用药情况 / Medication", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxSize(),
@@ -316,18 +323,18 @@ fun BottomScreenEntry(
                                     imageVector = Icons.Default.Medication,
                                     contentDescription = null,
                                     tint = if (medicationTaken) MintGreen else Color(0xFF949E9B),
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.size(32.dp)
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "已按时服药",
-                                    fontSize = 13.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (medicationTaken) TextDark else TextSecondary
                                 )
                                 Text(
                                     text = "On Time",
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     color = if (medicationTaken) MintGreen else TextSecondary
                                 )
                             }
@@ -355,18 +362,18 @@ fun BottomScreenEntry(
                                     imageVector = Icons.Default.Medication,
                                     contentDescription = null,
                                     tint = Color(0xFF949E9B),
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.size(32.dp)
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "未按时服药",
-                                    fontSize = 13.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (!medicationTaken) TextDark else TextSecondary
                                 )
                                 Text(
                                     text = "Missed / 漏服",
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     color = TextSecondary
                                 )
                             }
@@ -375,8 +382,9 @@ fun BottomScreenEntry(
                 }
             }
 
+            // 4. 快速备注标签
             Column {
-                Text("4. 快速备注 / Quick Tags", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                Text("4. 快速备注 / Quick Tags", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -387,12 +395,12 @@ fun BottomScreenEntry(
                         val chipBg = if (active) pastelColorForTag(tag) else BgLight
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .background(chipBg)
                                 .border(
                                     1.2.dp,
                                     if (active) TextDark else Color.Transparent,
-                                    RoundedCornerShape(16.dp)
+                                    RoundedCornerShape(18.dp)
                                 )
                                 .clickable {
                                     selectedTags = if (tag == "无异常") {
@@ -403,12 +411,12 @@ fun BottomScreenEntry(
                                         if (next.isEmpty()) setOf("无异常") else next
                                     }
                                 }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
                         ) {
                             Text(
                                 text = tag,
-                                fontSize = 11.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 13.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 color = TextDark
                             )
                         }
@@ -416,6 +424,7 @@ fun BottomScreenEntry(
                 }
             }
 
+            // 底部主操作按钮
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -434,11 +443,11 @@ fun BottomScreenEntry(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(0.32f)
-                        .height(44.dp)
+                        .height(48.dp)
                 ) {
                     Text(
                         text = if (editingRecord != null) "取消修改 / Cancel" else "清空重置 / Reset",
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         color = TextDark,
                         fontWeight = FontWeight.Bold
                     )
@@ -480,14 +489,14 @@ fun BottomScreenEntry(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(0.68f)
-                        .height(44.dp)
+                        .height(48.dp)
                 ) {
                     Text(
                         text = if (editingRecord != null)
                             "保存修改并同步至上屏 / Update ➔"
                         else
                             "确认保存并同步至上屏 / Save & Sync ➔",
-                        fontSize = 14.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -507,14 +516,14 @@ fun BottomScreenEntry(
                     shape = RoundedCornerShape(16.dp),
                     color = CardWhite,
                     modifier = Modifier
-                        .width(280.dp)
+                        .width(300.dp)
                         .clickable(enabled = false) {}
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("直接输入血糖值 (mmol/L)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                        Text("直接输入血糖值 (mmol/L)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextDark)
                         Spacer(modifier = Modifier.height(8.dp))
                         Surface(
                             color = BgLight,
@@ -523,7 +532,7 @@ fun BottomScreenEntry(
                         ) {
                             Text(
                                 text = if (keypadBuffer.isEmpty()) "0.0" else keypadBuffer,
-                                fontSize = 26.sp,
+                                fontSize = 28.sp,
                                 fontWeight = FontWeight.Black,
                                 color = TextDark,
                                 modifier = Modifier.padding(10.dp)
@@ -556,9 +565,9 @@ fun BottomScreenEntry(
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(40.dp)
+                                            .height(42.dp)
                                     ) {
-                                        Text(k, color = TextDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                        Text(k, color = TextDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -573,9 +582,9 @@ fun BottomScreenEntry(
                                 showKeypad = false
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().height(44.dp)
                         ) {
-                            Text("确定", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("确定", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
