@@ -30,10 +30,12 @@ class MainActivity : ComponentActivity() {
     private var secondaryPresentation: BottomScreenPresentation? = null
     private lateinit var dao: HealthDao
 
+    // 上下屏共享的“当前正在编辑的记录”状态（null 表示新建模式）
+    private var editingRecordState = mutableStateOf<HealthRecord?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 如果用户是从下屏桌面的快捷方式点击进来的，自动将主界面重定向回上屏 (DEFAULT_DISPLAY)
         val currentDisplayId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             display?.displayId ?: Display.DEFAULT_DISPLAY
         } else {
@@ -56,34 +58,22 @@ class MainActivity : ComponentActivity() {
         val db = AppDatabase.getDatabase(this)
         dao = db.healthDao()
 
-        // 首次启动自动预置几条演示数据
+        // 首次启动仅预置 1 条案例数据
         lifecycleScope.launch {
             if (dao.getCount() == 0) {
-                val cal = Calendar.getInstance()
+                val now = Date()
                 val sdfDate = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault())
-                val samples = listOf(
-                    Triple(-6, "07:10", Pair("空腹", 5.4f to true)),
-                    Triple(-5, "13:50", Pair("午餐后", 7.6f to true)),
-                    Triple(-4, "20:30", Pair("晚餐后", 6.8f to true)),
-                    Triple(-3, "14:00", Pair("午餐后", 9.8f to false)),
-                    Triple(-2, "07:05", Pair("空腹", 5.2f to true)),
-                    Triple(-1, "14:00", Pair("午餐后", 8.9f to true)),
-                    Triple(0,  "07:00", Pair("空腹", 5.5f to true))
-                )
-                samples.forEach { (dayOffset, time, info) ->
-                    val c = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, dayOffset) }
-                    dao.insertRecord(
-                        HealthRecord(
-                            timestamp = c.timeInMillis,
-                            dateStr = sdfDate.format(c.time),
-                            timeStr = time,
-                            mealPeriod = info.first,
-                            glucose = info.second.first,
-                            medicationTaken = info.second.second,
-                            tags = "无异常"
-                        )
+                dao.insertRecord(
+                    HealthRecord(
+                        timestamp = now.time,
+                        dateStr = sdfDate.format(now),
+                        timeStr = "07:30",
+                        mealPeriod = "空腹",
+                        glucose = 5.8f,
+                        medicationTaken = true,
+                        tags = "无异常"
                     )
-                }
+                )
             }
         }
 
@@ -94,14 +84,18 @@ class MainActivity : ComponentActivity() {
             var singleScreenTab by remember { mutableIntStateOf(0) }
 
             if (hasSecondaryDisplay) {
-                // 双屏模式：上屏固定全屏显示健康看板
                 TopScreenDashboard(
                     records = records,
-                    onDeleteRecord = { rec -> lifecycleScope.launch { dao.deleteRecord(rec) } },
+                    onEditRecord = { rec -> editingRecordState.value = rec },
+                    onDeleteRecord = { rec ->
+                        if (editingRecordState.value?.id == rec.id) {
+                            editingRecordState.value = null
+                        }
+                        lifecycleScope.launch { dao.deleteRecord(rec) }
+                    },
                     onExportAll = { dao.getAllRecordsList() }
                 )
             } else {
-                // 仅当物理副屏被系统完全关闭时，才启用单屏兼容模式
                 Column(modifier = Modifier.fillMaxSize()) {
                     TabRow(selectedTabIndex = singleScreenTab) {
                         Tab(selected = singleScreenTab == 0, onClick = { singleScreenTab = 0 }, text = { Text("上屏看板") })
@@ -110,13 +104,25 @@ class MainActivity : ComponentActivity() {
                     if (singleScreenTab == 0) {
                         TopScreenDashboard(
                             records = records,
-                            onDeleteRecord = { rec -> lifecycleScope.launch { dao.deleteRecord(rec) } },
+                            onEditRecord = { rec ->
+                                editingRecordState.value = rec
+                                singleScreenTab = 1
+                            },
+                            onDeleteRecord = { rec ->
+                                if (editingRecordState.value?.id == rec.id) {
+                                    editingRecordState.value = null
+                                }
+                                lifecycleScope.launch { dao.deleteRecord(rec) }
+                            },
                             onExportAll = { dao.getAllRecordsList() }
                         )
                     } else {
                         BottomScreenEntry(
+                            editingRecord = editingRecordState.value,
+                            onCancelEdit = { editingRecordState.value = null },
                             onSaveRecord = { rec ->
                                 lifecycleScope.launch { dao.insertRecord(rec) }
+                                editingRecordState.value = null
                                 singleScreenTab = 0
                             }
                         )
@@ -126,18 +132,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // 每次 App 进入前台时同步拉起下屏录入台
     override fun onStart() {
         super.onStart()
         val secondaryDisplay = getSecondaryDisplay()
         if (secondaryDisplay != null && secondaryPresentation == null) {
-            secondaryPresentation = BottomScreenPresentation(this, secondaryDisplay) { newRecord ->
-                lifecycleScope.launch { dao.insertRecord(newRecord) }
-            }.also { it.show() }
+            secondaryPresentation = BottomScreenPresentation(
+                hostActivity = this,
+                display = secondaryDisplay,
+                editingRecordState = editingRecordState,
+                onCancelEdit = { editingRecordState.value = null },
+                onSaveRecord = { rec ->
+                    lifecycleScope.launch { dao.insertRecord(rec) }
+                    editingRecordState.value = null
+                }
+            ).also { it.show() }
         }
     }
 
-    // 上滑回桌面、切后台或退出 App 时，立刻同步销毁下屏窗口，绝不残留
     override fun onStop() {
         secondaryPresentation?.dismiss()
         secondaryPresentation = null
@@ -153,6 +164,8 @@ class MainActivity : ComponentActivity() {
 class BottomScreenPresentation(
     private val hostActivity: ComponentActivity,
     display: Display,
+    private val editingRecordState: State<HealthRecord?>,
+    private val onCancelEdit: () -> Unit,
     private val onSaveRecord: (HealthRecord) -> Unit
 ) : Presentation(hostActivity, display) {
 
@@ -162,7 +175,11 @@ class BottomScreenPresentation(
             setViewTreeLifecycleOwner(hostActivity)
             setViewTreeSavedStateRegistryOwner(hostActivity)
             setContent {
-                BottomScreenEntry(onSaveRecord = onSaveRecord)
+                BottomScreenEntry(
+                    editingRecord = editingRecordState.value,
+                    onCancelEdit = onCancelEdit,
+                    onSaveRecord = onSaveRecord
+                )
             }
         }
         setContentView(composeView)
