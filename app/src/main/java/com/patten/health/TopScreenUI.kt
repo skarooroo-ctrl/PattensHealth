@@ -139,8 +139,6 @@ fun TopScreenDashboard(
                         .widthIn(min = 140.dp, max = 260.dp),
                     contentScale = ContentScale.FillHeight
                 )
-                    }
-                }
 
                 val latestHigh = records.firstOrNull { evaluateGlucoseStatus(it.mealPeriod, it.glucose) == "偏高" }
                 Surface(
