@@ -48,7 +48,6 @@ fun BottomScreenEntry(
         mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()))
     }
 
-    // 当上屏点击某条记录的“修改”时，自动回填该记录到下屏各个控件
     LaunchedEffect(editingRecord) {
         if (editingRecord != null) {
             selectedMeal = editingRecord.mealPeriod
@@ -92,7 +91,6 @@ fun BottomScreenEntry(
                 .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 顶部标题栏（区分“新建记录”与“修改记录”状态）
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -148,7 +146,6 @@ fun BottomScreenEntry(
                 }
             }
 
-            // 1. 测糖场景
             Column {
                 Text("1. 测糖场景 / Meal Period", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -178,7 +175,6 @@ fun BottomScreenEntry(
                 }
             }
 
-            // 2. 血糖数值 & 3. 用药情况
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -369,7 +365,6 @@ fun BottomScreenEntry(
                 }
             }
 
-            // 4. 快速备注标签
             Column {
                 Text("4. 快速备注 / Quick Tags", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -410,7 +405,6 @@ fun BottomScreenEntry(
                 }
             }
 
-            // 底部按钮区（编辑模式下支持“取消修改”与“保存修改并同步”）
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -443,7 +437,6 @@ fun BottomScreenEntry(
                     onClick = {
                         val now = Date()
                         val record = if (editingRecord != null) {
-                            // 保留原记录 id 与时间戳，直接覆盖更新
                             editingRecord.copy(
                                 dateStr = currentDateStr,
                                 timeStr = currentTimeStr,
@@ -491,7 +484,6 @@ fun BottomScreenEntry(
             }
         }
 
-        // 触控九宫格小键盘弹窗
         if (showKeypad) {
             Box(
                 modifier = Modifier
