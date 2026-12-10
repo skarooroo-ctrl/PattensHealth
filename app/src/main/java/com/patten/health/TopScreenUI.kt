@@ -1,6 +1,8 @@
 package com.patten.health
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -53,8 +55,30 @@ fun TopScreenDashboard(
     val scope = rememberCoroutineScope()
 
     var selectedDayIndex by remember { mutableIntStateOf(6) }
-    var searchQuery by remember { mutableStateOf("") }
+    var selectedFilterDate by remember { mutableStateOf<String?>(null) }
     var filterAbnormalOnly by remember { mutableStateOf(false) }
+
+    var showDatePickerDialog by remember { mutableStateOf(false) }
+    var showExportRangeDialog by remember { mutableStateOf(false) }
+    var exportRangeOption by remember { mutableStateOf("30D") }
+    var pendingExportRecords by remember { mutableStateOf<List<HealthRecord>>(emptyList()) }
+
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                writeRecordsCsvToUri(context, uri, pendingExportRecords)
+                Toast.makeText(
+                    context,
+                    "导出成功！共保存 ${pendingExportRecords.size} 条记录",
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "保存失败: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     val last7DaysData = remember(records) {
         val cal = Calendar.getInstance()
@@ -74,101 +98,313 @@ fun TopScreenDashboard(
 
     val validValues = last7DaysData.mapNotNull { it.third.second.first }
     val weeklyAvg = if (validValues.isNotEmpty()) validValues.average().toFloat() else 0f
-    val inRangeCount = records.take(7).count { it.glucose in 3.9f..7.8f }
+    val inRangeCount = records.take(7).count { evaluateGlucoseStatus(it.mealPeriod, it.glucose) == "正常" }
     val medTakenDays = last7DaysData.count { it.third.second.second }
 
-    val filteredRecords = remember(records, searchQuery, filterAbnormalOnly) {
+    val availableDates = remember(records) {
+        records.map { it.dateStr }.distinct()
+    }
+
+    val filteredRecords = remember(records, selectedFilterDate, filterAbnormalOnly) {
         records.filter { r ->
-            val matchSearch = searchQuery.isBlank() ||
-                    r.dateStr.contains(searchQuery, ignoreCase = true) ||
-                    r.mealPeriod.contains(searchQuery, ignoreCase = true) ||
-                    r.glucose.toString().contains(searchQuery) ||
-                    r.tags.contains(searchQuery, ignoreCase = true)
-            val isAbnormal = r.glucose > 7.8f || r.glucose < 3.9f
-            val matchFilter = !filterAbnormalOnly || isAbnormal
-            matchSearch && matchFilter
+            val matchDate = selectedFilterDate == null || r.dateStr == selectedFilterDate
+            val status = evaluateGlucoseStatus(r.mealPeriod, r.glucose)
+            val matchFilter = !filterAbnormalOnly || status != "正常"
+            matchDate && matchFilter
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BgLight)
-            .padding(14.dp)
-    ) {
-        Row(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .fillMaxSize()
+                .background(BgLight)
+                .padding(14.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(id = R.drawable.pattens_logo),
-                    contentDescription = "Patten's Health Logo",
-                    modifier = Modifier.height(52.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Surface(
-                    color = NavyPrimary.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        text = "RP DUO 双屏健康控制台",
-                        color = NavyPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-            }
-
-            val latestHigh = records.firstOrNull { it.glucose > 7.8f }
-            Surface(
-                color = CardWhite,
-                shape = RoundedCornerShape(20.dp),
-                shadowElevation = 1.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.TipsAndUpdates,
-                        contentDescription = null,
-                        tint = Color(0xFFF5A623),
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (latestHigh != null)
-                            "控糖洞察：近期 ${latestHigh.mealPeriod} 波动偏高 (${latestHigh.glucose} mmol/L)，建议餐后适量活动"
-                        else
-                            "控糖洞察：近期血糖波动平稳，请继续保持规律作息与按时用药",
-                        fontSize = 11.sp,
-                        color = Color(0xFF334155),
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(
+            // 顶部栏
+            Row(
                 modifier = Modifier
-                    .weight(0.48f)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.drawable.pattens_logo),
+                        contentDescription = "Patten's Health Logo",
+                        modifier = Modifier.height(52.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Surface(
+                        color = NavyPrimary.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = "RP DUO 双屏健康控制台",
+                            color = NavyPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                val latestHigh = records.firstOrNull { evaluateGlucoseStatus(it.mealPeriod, it.glucose) == "偏高" }
+                Surface(
+                    color = CardWhite,
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = 1.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.TipsAndUpdates,
+                            contentDescription = null,
+                            tint = Color(0xFFF5A623),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (latestHigh != null)
+                                "控糖洞察：近期 ${latestHigh.mealPeriod} 波动偏高 (${latestHigh.glucose} mmol/L)，建议餐后适量活动"
+                            else
+                                "控糖洞察：近期血糖波动平稳（8年糖友标准），请继续保持规律作息与用药",
+                            fontSize = 11.sp,
+                            color = Color(0xFF334155),
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
+            // 主体左右两栏
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 左侧栏：近7天趋势 + 每周用药追踪
+                Column(
+                    modifier = Modifier
+                        .weight(0.48f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(0.62f),
+                        color = CardWhite,
+                        shape = RoundedCornerShape(14.dp),
+                        shadowElevation = 2.dp
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "近7天血糖趋势 (mmol/L)",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NavyPrimary
+                                )
+                                Text(
+                                    text = "均值: ${String.format(Locale.US, "%.1f", weeklyAvg)} | 达标: $inRangeCount/7",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            val activeDay = last7DaysData[selectedDayIndex]
+                            val activeRec = activeDay.third.first
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(26.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    color = NavyPrimary,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = if (activeRec != null)
+                                            "${activeDay.second} ${activeRec.timeStr} · ${activeRec.glucose} mmol/L (${activeRec.mealPeriod})"
+                                        else
+                                            "${activeDay.second} · 暂无血糖登记",
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                val w = size.width
+                                val h = size.height
+                                val maxVal = 15f
+                                val minVal = 2f
+
+                                fun yFor(v: Float): Float {
+                                    val clamped = v.coerceIn(minVal, maxVal)
+                                    return h - ((clamped - minVal) / (maxVal - minVal)) * h
+                                }
+
+                                // 8年糖友安全达标绿色背景带 (4.4 ~ 10.0 mmol/L)
+                                val topNormal = yFor(10.0f)
+                                val bottomNormal = yFor(4.4f)
+                                drawRect(
+                                    color = MintBg.copy(alpha = 0.85f),
+                                    topLeft = Offset(0f, topNormal),
+                                    size = Size(w, bottomNormal - topNormal)
+                                )
+
+                                val stepX = w / 6f
+                                val points = last7DaysData.mapIndexedNotNull { idx, item ->
+                                    val g = item.third.first?.glucose
+                                    if (g != null) Pair(idx, Offset(idx * stepX, yFor(g))) else null
+                                }
+
+                                if (points.size >= 2) {
+                                    val path = Path().apply {
+                                        moveTo(points.first().second.x, points.first().second.y)
+                                        for (i in 1 until points.size) {
+                                            lineTo(points[i].second.x, points[i].second.y)
+                                        }
+                                    }
+                                    drawPath(
+                                        path = path,
+                                        color = LineBlue,
+                                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                                    )
+                                }
+
+                                points.forEach { (idx, pt) ->
+                                    val isSel = idx == selectedDayIndex
+                                    val rec = last7DaysData[idx].third.first!!
+                                    val isHigh = evaluateGlucoseStatus(rec.mealPeriod, rec.glucose) == "偏高"
+                                    val dotColor = if (isHigh) HighCoral else LineBlue
+                                    drawCircle(
+                                        color = Color.White,
+                                        radius = if (isSel) 7.dp.toPx() else 5.dp.toPx(),
+                                        center = pt
+                                    )
+                                    drawCircle(
+                                        color = dotColor,
+                                        radius = if (isSel) 5.dp.toPx() else 3.5.dp.toPx(),
+                                        center = pt
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                last7DaysData.forEachIndexed { idx, item ->
+                                    val isSelected = idx == selectedDayIndex
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) NavyPrimary else Color(0xFFE2E8F0))
+                                            .clickable { selectedDayIndex = idx },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = item.first,
+                                            color = if (isSelected) Color.White else Color(0xFF475569),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(0.38f),
+                        color = CardWhite,
+                        shape = RoundedCornerShape(14.dp),
+                        shadowElevation = 2.dp
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "每周用药跟踪 / Medication",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NavyPrimary
+                                )
+                                Text(
+                                    text = "$medTakenDays/7 天已按时服药",
+                                    fontSize = 11.sp,
+                                    color = MintGreen,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                last7DaysData.forEachIndexed { idx, item ->
+                                    val taken = item.third.second.second
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.clickable { selectedDayIndex = idx }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Medication,
+                                            contentDescription = null,
+                                            tint = if (taken) MintGreen else Color(0xFFCBD5E1),
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = item.first,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (taken) NavyPrimary else Color(0xFF94A3B8)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 右侧栏：每日登记记录
                 Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.62f),
+                        .weight(0.52f)
+                        .fillMaxHeight(),
                     color = CardWhite,
                     shape = RoundedCornerShape(14.dp),
                     shadowElevation = 2.dp
@@ -180,188 +416,289 @@ fun TopScreenDashboard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "近7天血糖趋势 (mmol/L)",
+                                text = "血糖记录明细 (${filteredRecords.size}/30)",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = NavyPrimary
                             )
-                            Text(
-                                text = "均值: ${String.format(Locale.US, "%.1f", weeklyAvg)} | 达标: $inRangeCount/7",
-                                fontSize = 11.sp,
-                                color = Color(0xFF64748B)
-                            )
-                        }
 
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        val activeDay = last7DaysData[selectedDayIndex]
-                        val activeRec = activeDay.third.first
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(26.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Surface(
-                                color = NavyPrimary,
-                                shape = RoundedCornerShape(8.dp)
+                            Button(
+                                onClick = { showExportRangeDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = MintBg),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.height(30.dp)
                             ) {
+                                Icon(
+                                    imageVector = Icons.Default.IosShare,
+                                    contentDescription = null,
+                                    tint = MintGreen,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = if (activeRec != null)
-                                        "${activeDay.second} ${activeRec.timeStr} · ${activeRec.glucose} mmol/L (${activeRec.mealPeriod})"
-                                    else
-                                        "${activeDay.second} · 暂无血糖登记",
-                                    color = Color.White,
+                                    text = "导出数据 (供就医)",
+                                    color = MintGreen,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
 
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            val w = size.width
-                            val h = size.height
-                            val maxVal = 15f
-                            val minVal = 2f
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                            fun yFor(v: Float): Float {
-                                val clamped = v.coerceIn(minVal, maxVal)
-                                return h - ((clamped - minVal) / (maxVal - minVal)) * h
-                            }
-
-                            val topNormal = yFor(10.0f)
-                            val bottomNormal = yFor(4.4f)
-                            drawRect(
-                                color = MintBg.copy(alpha = 0.85f),
-                                topLeft = Offset(0f, topNormal),
-                                size = Size(w, bottomNormal - topNormal)
-                            )
-
-                            val stepX = w / 6f
-                            val points = last7DaysData.mapIndexedNotNull { idx, item ->
-                                val g = item.third.first?.glucose
-                                if (g != null) Pair(idx, Offset(idx * stepX, yFor(g))) else null
-                            }
-
-                            if (points.size >= 2) {
-                                val path = Path().apply {
-                                    moveTo(points.first().second.x, points.first().second.y)
-                                    for (i in 1 until points.size) {
-                                        lineTo(points[i].second.x, points[i].second.y)
-                                    }
-                                }
-                                drawPath(
-                                    path = path,
-                                    color = LineBlue,
-                                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                                )
-                            }
-
-                            points.forEach { (idx, pt) ->
-                                val isSel = idx == selectedDayIndex
-                                val g = last7DaysData[idx].third.first!!.glucose
-                                val dotColor = if (g > 7.8f) HighCoral else LineBlue
-                                drawCircle(
-                                    color = Color.White,
-                                    radius = if (isSel) 7.dp.toPx() else 5.dp.toPx(),
-                                    center = pt
-                                )
-                                drawCircle(
-                                    color = dotColor,
-                                    radius = if (isSel) 5.dp.toPx() else 3.5.dp.toPx(),
-                                    center = pt
-                                )
-                            }
-                        }
-
+                        // 纯触控日期筛选栏（不再弹输入法）
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            last7DaysData.forEachIndexed { idx, item ->
-                                val isSelected = idx == selectedDayIndex
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSelected) NavyPrimary else Color(0xFFE2E8F0))
-                                        .clickable { selectedDayIndex = idx },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = item.first,
-                                        color = if (isSelected) Color.White else Color(0xFF475569),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(BgLight)
+                                    .border(
+                                        1.dp,
+                                        if (selectedFilterDate != null) NavyPrimary else Color(0xFFCBD5E1),
+                                        RoundedCornerShape(10.dp)
                                     )
+                                    .clickable { showDatePickerDialog = true }
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.CalendarMonth,
+                                        contentDescription = null,
+                                        tint = NavyPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = selectedFilterDate ?: "点击选择日期查看记录 (全部)",
+                                        fontSize = 12.sp,
+                                        color = if (selectedFilterDate != null) NavyPrimary else Color(0xFF64748B),
+                                        fontWeight = if (selectedFilterDate != null) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+
+                                if (selectedFilterDate != null) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "清除日期筛选",
+                                        tint = Color(0xFF64748B),
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clickable { selectedFilterDate = null }
+                                    )
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (filterAbnormalOnly) HighBg else BgLight)
+                                    .border(
+                                        1.dp,
+                                        if (filterAbnormalOnly) HighCoral else Color(0xFFCBD5E1),
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable { filterAbnormalOnly = !filterAbnormalOnly }
+                                    .padding(horizontal = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "仅看异常",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (filterAbnormalOnly) HighCoral else Color(0xFF475569)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(filteredRecords, key = { it.id }) { item ->
+                                val status = evaluateGlucoseStatus(item.mealPeriod, item.glucose)
+                                val isHigh = status == "偏高"
+                                val isLow = status == "偏低"
+                                val rowBg = when {
+                                    isHigh -> HighBg
+                                    isLow -> Color(0xFFFEF3C7)
+                                    else -> Color(0xFFF1F5F9)
+                                }
+                                val valColor = when {
+                                    isHigh -> HighCoral
+                                    isLow -> Color(0xFFD97706)
+                                    else -> NavyPrimary
+                                }
+                                val badgeText = when {
+                                    isHigh -> "偏高 ▲"
+                                    isLow -> "偏低 ▼"
+                                    else -> "正常"
+                                }
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(rowBg)
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = "${item.dateStr} ${item.timeStr}",
+                                                fontSize = 12.sp,
+                                                color = Color(0xFF334155),
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = item.mealPeriod,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = NavyPrimary
+                                            )
+                                        }
+                                        if (item.tags.isNotBlank() && item.tags != "无异常") {
+                                            Text(
+                                                text = "备注: ${item.tags}",
+                                                fontSize = 10.sp,
+                                                color = Color(0xFF64748B)
+                                            )
+                                        }
+                                    }
+
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "${String.format(Locale.US, "%.1f", item.glucose)} mmol/L",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = valColor
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Surface(
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = badgeText,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = valColor,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        IconButton(
+                                            onClick = { onDeleteRecord(item) },
+                                            modifier = Modifier.size(22.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "删除",
+                                                tint = Color(0xFF94A3B8),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
 
+        // 弹窗 1：纯触控日期选择弹窗
+        if (showDatePickerDialog) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable { showDatePickerDialog = false },
+                contentAlignment = Alignment.Center
+            ) {
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.38f),
+                    shape = RoundedCornerShape(16.dp),
                     color = CardWhite,
-                    shape = RoundedCornerShape(14.dp),
-                    shadowElevation = 2.dp
+                    modifier = Modifier
+                        .width(320.dp)
+                        .heightIn(max = 360.dp)
+                        .clickable(enabled = false) {}
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text("选择要查看的日期", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
+                            IconButton(onClick = { showDatePickerDialog = false }, modifier = Modifier.size(24.dp)) {
+                                Icon(Icons.Default.Close, contentDescription = null)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selectedFilterDate == null) NavyPrimary else BgLight)
+                                .clickable {
+                                    selectedFilterDate = null
+                                    showDatePickerDialog = false
+                                }
+                                .padding(vertical = 10.dp, horizontal = 12.dp)
+                        ) {
                             Text(
-                                text = "每周用药跟踪 / Medication",
+                                text = "查看全部日期 (${records.size} 条记录)",
+                                color = if (selectedFilterDate == null) Color.White else NavyPrimary,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = NavyPrimary
-                            )
-                            Text(
-                                text = "$medTakenDays/7 天已按时服药",
-                                fontSize = 11.sp,
-                                color = MintGreen,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Bold
                             )
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            last7DaysData.forEachIndexed { idx, item ->
-                                val taken = item.third.second.second
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.clickable { selectedDayIndex = idx }
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(availableDates) { dateOption ->
+                                val count = records.count { it.dateStr == dateOption }
+                                val isSelected = selectedFilterDate == dateOption
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isSelected) NavyPrimary else BgLight)
+                                        .clickable {
+                                            selectedFilterDate = dateOption
+                                            showDatePickerDialog = false
+                                        }
+                                        .padding(vertical = 10.dp, horizontal = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Medication,
-                                        contentDescription = null,
-                                        tint = if (taken) MintGreen else Color(0xFFCBD5E1),
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = item.first,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (taken) NavyPrimary else Color(0xFF94A3B8)
+                                        text = dateOption,
+                                        color = if (isSelected) Color.White else Color(0xFF1E293B),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "$count 条记录",
+                                        color = if (isSelected) Color.White.copy(alpha = 0.85f) else Color(0xFF64748B),
+                                        fontSize = 12.sp
                                     )
                                 }
                             }
@@ -369,190 +706,103 @@ fun TopScreenDashboard(
                     }
                 }
             }
+        }
 
-            Surface(
+        // 弹窗 2：导出时间段选择 + 系统保存路径选择器
+        if (showExportRangeDialog) {
+            Box(
                 modifier = Modifier
-                    .weight(0.52f)
-                    .fillMaxHeight(),
-                color = CardWhite,
-                shape = RoundedCornerShape(14.dp),
-                shadowElevation = 2.dp
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable { showExportRangeDialog = false },
+                contentAlignment = Alignment.Center
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "血糖记录明细 (${filteredRecords.size}/30)",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = NavyPrimary
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardWhite,
+                    modifier = Modifier
+                        .width(360.dp)
+                        .clickable(enabled = false) {}
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("导出血糖记录 (CSV表格)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
+                            IconButton(onClick = { showExportRangeDialog = false }, modifier = Modifier.size(24.dp)) {
+                                Icon(Icons.Default.Close, contentDescription = null)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text("请选择需要导出给医生查看的时间段：", fontSize = 12.sp, color = Color(0xFF64748B))
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val ranges = listOf(
+                            Triple("7D", "近 7 天记录", "适合每周复诊快速评估"),
+                            Triple("30D", "近 30 天记录", "适合月度控糖与用药调整"),
+                            Triple("ALL", "全部历史记录", "导出本地保存的所有记录")
                         )
+
+                        ranges.forEach { (code, title, desc) ->
+                            val active = exportRangeOption == code
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (active) MintBg else BgLight)
+                                    .border(
+                                        1.5.dp,
+                                        if (active) MintGreen else Color.Transparent,
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable { exportRangeOption = code }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
+                                    Text(desc, fontSize = 11.sp, color = Color(0xFF64748B))
+                                }
+                                if (active) {
+                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MintGreen)
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         Button(
                             onClick = {
                                 scope.launch {
                                     val all = onExportAll()
-                                    val file = exportRecordsToCsv(context, all)
-                                    Toast.makeText(
-                                        context,
-                                        "已导出 ${all.size} 条记录至:\n${file.absolutePath}",
-                                        Toast.LENGTH_LONG
-                                    ).show()
+                                    val nowMs = System.currentTimeMillis()
+                                    val cutoffMs = when (exportRangeOption) {
+                                        "7D" -> nowMs - 7L * 24 * 3600 * 1000
+                                        "30D" -> nowMs - 30L * 24 * 3600 * 1000
+                                        else -> 0L
+                                    }
+                                    pendingExportRecords = all.filter { it.timestamp >= cutoffMs }
+                                    showExportRangeDialog = false
+
+                                    val sdf = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault())
+                                    val defaultFileName = "PattensHealth_${exportRangeOption}_${sdf.format(Date())}.csv"
+                                    createDocumentLauncher.launch(defaultFileName)
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = MintBg),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(30.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.IosShare,
-                                contentDescription = null,
-                                tint = MintGreen,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "导出数据 (供就医)",
-                                color = MintGreen,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text("搜索日期 / 时段 / 数值...", fontSize = 11.sp) },
-                            leadingIcon = {
-                                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
-                            },
-                            singleLine = true,
-                            textStyle = LocalTextStyle.current.copy(fontSize = 12.sp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .height(46.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (filterAbnormalOnly) HighBg else BgLight)
-                                .border(
-                                    1.dp,
-                                    if (filterAbnormalOnly) HighCoral else Color(0xFFCBD5E1),
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .clickable { filterAbnormalOnly = !filterAbnormalOnly }
-                                .padding(horizontal = 10.dp),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .height(42.dp)
                         ) {
-                            Text(
-                                text = "仅看异常",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (filterAbnormalOnly) HighCoral else Color(0xFF475569)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(filteredRecords, key = { it.id }) { item ->
-                            val isHigh = item.glucose > 7.8f
-                            val isLow = item.glucose < 3.9f
-                            val rowBg = when {
-                                isHigh -> HighBg
-                                isLow -> Color(0xFFFEF3C7)
-                                else -> Color(0xFFF1F5F9)
-                            }
-                            val valColor = when {
-                                isHigh -> HighCoral
-                                isLow -> Color(0xFFD97706)
-                                else -> NavyPrimary
-                            }
-                            val badgeText = when {
-                                isHigh -> "偏高 ▲"
-                                isLow -> "偏低 ▼"
-                                else -> "正常"
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(rowBg)
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "${item.dateStr} ${item.timeStr}",
-                                        fontSize = 12.sp,
-                                        color = Color(0xFF334155),
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = item.mealPeriod,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = NavyPrimary
-                                    )
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "${String.format(Locale.US, "%.1f", item.glucose)} mmol/L",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = valColor
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Surface(
-                                        color = Color.White.copy(alpha = 0.85f),
-                                        shape = RoundedCornerShape(6.dp)
-                                    ) {
-                                        Text(
-                                            text = badgeText,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = valColor,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    IconButton(
-                                        onClick = { onDeleteRecord(item) },
-                                        modifier = Modifier.size(22.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = "删除",
-                                            tint = Color(0xFF94A3B8),
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                }
-                            }
+                            Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("生成并选择保存路径", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
