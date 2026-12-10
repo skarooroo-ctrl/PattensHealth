@@ -28,6 +28,11 @@ import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.roundToInt
 
+// 下屏专属高明度色板（抵消副屏硬件偏暗，与上屏记录明细白卡一样通透）
+private val BottomCanvasBright = Color(0xFFFDFBF7)   // 极浅暖白画布
+private val BottomControlBright = Color(0xFFF8F6F2)  // 极浅奶白控件底色（替代原先发暗的 #FAF7F2 / #EDE8DF）
+private val BottomBorderLight = Color(0xFFEAE5DC)    // 极细浅暖灰边框
+
 @Composable
 fun BottomScreenEntry(
     editingRecord: HealthRecord? = null,
@@ -45,7 +50,7 @@ fun BottomScreenEntry(
         "运动后" -> Color(0xFFE4F1FE)
         "身体不适" -> Color(0xFFFDECE8)
         "测前饮水" -> Color(0xFFEDE8F9)
-        else -> Color(0xFFF3EFE6)
+        else -> Color(0xFFF5F2EB)
     }
 
     var selectedMeal by remember { mutableStateOf("午餐后") }
@@ -55,7 +60,6 @@ fun BottomScreenEntry(
     var showKeypad by remember { mutableStateOf(false) }
     var keypadBuffer by remember { mutableStateOf("") }
 
-    // 纯触控日期与时间选择器状态
     var showDateTimeDialog by remember { mutableStateOf(false) }
     var currentDateStr by remember {
         mutableStateOf(SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(Date()))
@@ -63,8 +67,6 @@ fun BottomScreenEntry(
     var currentTimeStr by remember {
         mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()))
     }
-
-    // 弹窗内部临时编辑的 Calendar 状态
     var tempCalendar by remember { mutableStateOf(Calendar.getInstance()) }
 
     fun openDateTimePicker() {
@@ -117,16 +119,16 @@ fun BottomScreenEntry(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(BgLight)
+            .background(BottomCanvasBright)
     ) {
-        // 下屏纯净马卡龙几何色块与柔和波浪
+        // 柔和马卡龙几何色块与波浪
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x66FCE4A6), Color.Transparent),
+                    colors = listOf(Color(0x55FCE4A6), Color.Transparent),
                     center = Offset(w * 0.06f, h * 0.12f),
                     radius = w * 0.32f
                 ),
@@ -135,7 +137,7 @@ fun BottomScreenEntry(
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x66BCE6D4), Color.Transparent),
+                    colors = listOf(Color(0x55BCE6D4), Color.Transparent),
                     center = Offset(w * 0.94f, h * 0.14f),
                     radius = w * 0.34f
                 ),
@@ -156,28 +158,28 @@ fun BottomScreenEntry(
             drawPath(
                 path = wavePath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0x45E5DFF7), Color(0x70E5DFF7)),
+                    colors = listOf(Color(0x38E5DFF7), Color(0x5CE5DFF7)),
                     startY = h * 0.70f,
                     endY = h
                 )
             )
         }
 
+        // 100% 纯白主卡片（与上屏血糖记录明细白卡完全同亮度）
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(12.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(CardWhite.copy(alpha = 0.94f))
+                .background(CardWhite)
                 .border(
-                    width = if (editingRecord != null) 2.dp else 0.dp,
-                    color = if (editingRecord != null) LineOrange else Color.Transparent,
+                    width = if (editingRecord != null) 2.dp else 1.dp,
+                    color = if (editingRecord != null) LineOrange else BottomBorderLight,
                     shape = RoundedCornerShape(16.dp)
                 )
                 .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 顶部栏：标题 + 可点击修改的日期/时间胶囊
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -207,12 +209,11 @@ fun BottomScreenEntry(
                     }
                 }
 
-                // 可点击修改的日期与时间胶囊（带编辑小图标提示）
                 Surface(
-                    color = BgLight,
+                    color = BottomControlBright,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
-                        .border(1.dp, Color(0xFFD6D0C4), RoundedCornerShape(12.dp))
+                        .border(1.dp, BottomBorderLight, RoundedCornerShape(12.dp))
                         .clickable { openDateTimePicker() }
                 ) {
                     Row(
@@ -258,7 +259,12 @@ fun BottomScreenEntry(
                                 .weight(1f)
                                 .height(42.dp)
                                 .clip(RoundedCornerShape(21.dp))
-                                .background(if (active) NavyPrimary else BgLight)
+                                .background(if (active) NavyPrimary else BottomControlBright)
+                                .border(
+                                    width = if (active) 0.dp else 1.dp,
+                                    color = if (active) Color.Transparent else BottomBorderLight,
+                                    shape = RoundedCornerShape(21.dp)
+                                )
                                 .clickable { selectedMeal = meal },
                             contentAlignment = Alignment.Center
                         ) {
@@ -287,8 +293,10 @@ fun BottomScreenEntry(
                     Text("2. 血糖数值 / Blood Glucose", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                     Spacer(modifier = Modifier.height(6.dp))
                     Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = BgLight,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .border(1.dp, BottomBorderLight, RoundedCornerShape(14.dp)),
+                        color = BottomControlBright,
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Column(
@@ -301,11 +309,13 @@ fun BottomScreenEntry(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
+                                // 步进按钮改为纯白底 + 浅边框，不再用发暗的灰米色
                                 Box(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFEDE8DF))
+                                        .background(CardWhite)
+                                        .border(1.dp, BottomBorderLight, CircleShape)
                                         .clickable {
                                             glucoseValue = ((glucoseValue - 0.1f).coerceAtLeast(1.0f) * 10).roundToInt() / 10f
                                         },
@@ -341,7 +351,8 @@ fun BottomScreenEntry(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFEDE8DF))
+                                        .background(CardWhite)
+                                        .border(1.dp, BottomBorderLight, CircleShape)
                                         .clickable {
                                             glucoseValue = ((glucoseValue + 0.1f).coerceAtMost(33.3f) * 10).roundToInt() / 10f
                                         },
@@ -393,11 +404,11 @@ fun BottomScreenEntry(
                                 .fillMaxHeight()
                                 .border(
                                     width = if (medicationTaken) 2.dp else 1.dp,
-                                    color = if (medicationTaken) MintGreen else Color(0xFFE2DDD4),
+                                    color = if (medicationTaken) MintGreen else BottomBorderLight,
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 .clickable { medicationTaken = true },
-                            color = if (medicationTaken) MintBg else BgLight,
+                            color = if (medicationTaken) MintBg else BottomControlBright,
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Column(
@@ -432,11 +443,11 @@ fun BottomScreenEntry(
                                 .fillMaxHeight()
                                 .border(
                                     width = if (!medicationTaken) 2.dp else 1.dp,
-                                    color = if (!medicationTaken) TextSecondary else Color(0xFFE2DDD4),
+                                    color = if (!medicationTaken) HighCoral else BottomBorderLight,
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 .clickable { medicationTaken = false },
-                            color = if (!medicationTaken) Color(0xFFEDE8DF) else BgLight,
+                            color = if (!medicationTaken) HighBg else BottomControlBright,
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Column(
@@ -447,7 +458,7 @@ fun BottomScreenEntry(
                                 Icon(
                                     imageVector = Icons.Default.Medication,
                                     contentDescription = null,
-                                    tint = Color(0xFF949E9B),
+                                    tint = if (!medicationTaken) HighCoral else Color(0xFF949E9B),
                                     modifier = Modifier.size(32.dp)
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -455,12 +466,12 @@ fun BottomScreenEntry(
                                     text = "未按时服药",
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (!medicationTaken) TextDark else TextSecondary
+                                    color = if (!medicationTaken) HighCoral else TextSecondary
                                 )
                                 Text(
                                     text = "Missed / 漏服",
                                     fontSize = 12.sp,
-                                    color = TextSecondary
+                                    color = if (!medicationTaken) HighCoral else TextSecondary
                                 )
                             }
                         }
@@ -478,15 +489,15 @@ fun BottomScreenEntry(
                 ) {
                     tagOptions.forEach { tag ->
                         val active = selectedTags.contains(tag)
-                        val chipBg = if (active) pastelColorForTag(tag) else BgLight
+                        val chipBg = if (active) pastelColorForTag(tag) else BottomControlBright
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(chipBg)
                                 .border(
-                                    1.2.dp,
-                                    if (active) TextDark else Color.Transparent,
-                                    RoundedCornerShape(18.dp)
+                                    width = if (active) 1.2.dp else 1.dp,
+                                    color = if (active) TextDark else BottomBorderLight,
+                                    shape = RoundedCornerShape(18.dp)
                                 )
                                 .clickable {
                                     selectedTags = if (tag == "无异常") {
@@ -529,6 +540,7 @@ fun BottomScreenEntry(
                             selectedTags = setOf("无异常")
                         }
                     },
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = CardWhite),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(0.32f)
@@ -594,7 +606,6 @@ fun BottomScreenEntry(
             }
         }
 
-        // 弹窗 1：直接输入血糖值小键盘
         if (showKeypad) {
             Box(
                 modifier = Modifier
@@ -617,7 +628,7 @@ fun BottomScreenEntry(
                         Text("直接输入血糖值 (mmol/L)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextDark)
                         Spacer(modifier = Modifier.height(8.dp))
                         Surface(
-                            color = BgLight,
+                            color = BottomControlBright,
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -652,7 +663,7 @@ fun BottomScreenEntry(
                                                 else -> if (keypadBuffer.length < 4) keypadBuffer += k
                                             }
                                         },
-                                        colors = ButtonDefaults.buttonColors(containerColor = BgLight),
+                                        colors = ButtonDefaults.buttonColors(containerColor = BottomControlBright),
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .weight(1f)
@@ -684,7 +695,6 @@ fun BottomScreenEntry(
             }
         }
 
-        // 弹窗 2：纯触控日期与时间选择器（支持补录历史日期、修改具体时刻或一键同步此刻）
         if (showDateTimeDialog) {
             val previewDate = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(tempCalendar.time)
             val previewHour = String.format(Locale.US, "%02d", tempCalendar.get(Calendar.HOUR_OF_DAY))
@@ -723,7 +733,6 @@ fun BottomScreenEntry(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // 标题栏与“同步此刻”按钮
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -748,9 +757,8 @@ fun BottomScreenEntry(
                             }
                         }
 
-                        // 日期调整区（快捷：前天/昨天/今天 + 前一天/后一天步进）
                         Surface(
-                            color = BgLight,
+                            color = BottomControlBright,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -766,7 +774,8 @@ fun BottomScreenEntry(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFFEDE8DF))
+                                            .background(CardWhite)
+                                            .border(1.dp, BottomBorderLight, RoundedCornerShape(8.dp))
                                             .clickable { shiftCalendar(Calendar.DAY_OF_YEAR, -1) }
                                             .padding(horizontal = 12.dp, vertical = 6.dp)
                                     ) {
@@ -783,7 +792,8 @@ fun BottomScreenEntry(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFFEDE8DF))
+                                            .background(CardWhite)
+                                            .border(1.dp, BottomBorderLight, RoundedCornerShape(8.dp))
                                             .clickable { shiftCalendar(Calendar.DAY_OF_YEAR, 1) }
                                             .padding(horizontal = 12.dp, vertical = 6.dp)
                                     ) {
@@ -801,7 +811,7 @@ fun BottomScreenEntry(
                                                 .weight(1f)
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(CardWhite)
-                                                .border(1.dp, Color(0xFFE2DDD4), RoundedCornerShape(8.dp))
+                                                .border(1.dp, BottomBorderLight, RoundedCornerShape(8.dp))
                                                 .clickable { setRelativeDay(ago) }
                                                 .padding(vertical = 6.dp),
                                             contentAlignment = Alignment.Center
@@ -813,14 +823,12 @@ fun BottomScreenEntry(
                             }
                         }
 
-                        // 时间调整区（小时 & 分钟独立步进）
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // 小时调整
                             Surface(
-                                color = BgLight,
+                                color = BottomControlBright,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -839,7 +847,8 @@ fun BottomScreenEntry(
                                             modifier = Modifier
                                                 .size(38.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(0xFFEDE8DF))
+                                                .background(CardWhite)
+                                                .border(1.dp, BottomBorderLight, CircleShape)
                                                 .clickable { shiftCalendar(Calendar.HOUR_OF_DAY, -1) },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -850,7 +859,8 @@ fun BottomScreenEntry(
                                             modifier = Modifier
                                                 .size(38.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(0xFFEDE8DF))
+                                                .background(CardWhite)
+                                                .border(1.dp, BottomBorderLight, CircleShape)
                                                 .clickable { shiftCalendar(Calendar.HOUR_OF_DAY, 1) },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -860,9 +870,8 @@ fun BottomScreenEntry(
                                 }
                             }
 
-                            // 分钟调整（支持 -5 / -1 / +1 / +5）
                             Surface(
-                                color = BgLight,
+                                color = BottomControlBright,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1.3f)
                             ) {
@@ -882,7 +891,8 @@ fun BottomScreenEntry(
                                                 modifier = Modifier
                                                     .size(34.dp)
                                                     .clip(CircleShape)
-                                                    .background(Color(0xFFEDE8DF))
+                                                    .background(CardWhite)
+                                                    .border(1.dp, BottomBorderLight, CircleShape)
                                                     .clickable { shiftCalendar(Calendar.MINUTE, -5) },
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -892,7 +902,8 @@ fun BottomScreenEntry(
                                                 modifier = Modifier
                                                     .size(34.dp)
                                                     .clip(CircleShape)
-                                                    .background(Color(0xFFEDE8DF))
+                                                    .background(CardWhite)
+                                                    .border(1.dp, BottomBorderLight, CircleShape)
                                                     .clickable { shiftCalendar(Calendar.MINUTE, -1) },
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -907,7 +918,8 @@ fun BottomScreenEntry(
                                                 modifier = Modifier
                                                     .size(34.dp)
                                                     .clip(CircleShape)
-                                                    .background(Color(0xFFEDE8DF))
+                                                    .background(CardWhite)
+                                                    .border(1.dp, BottomBorderLight, CircleShape)
                                                     .clickable { shiftCalendar(Calendar.MINUTE, 1) },
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -917,7 +929,8 @@ fun BottomScreenEntry(
                                                 modifier = Modifier
                                                     .size(34.dp)
                                                     .clip(CircleShape)
-                                                    .background(Color(0xFFEDE8DF))
+                                                    .background(CardWhite)
+                                                    .border(1.dp, BottomBorderLight, CircleShape)
                                                     .clickable { shiftCalendar(Calendar.MINUTE, 5) },
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -929,7 +942,6 @@ fun BottomScreenEntry(
                             }
                         }
 
-                        // 底部取消 / 确认按钮
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
