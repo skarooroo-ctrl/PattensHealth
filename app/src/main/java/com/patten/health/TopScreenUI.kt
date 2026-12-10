@@ -235,8 +235,8 @@ fun TopScreenDashboard(
                                 return h - ((clamped - minVal) / (maxVal - minVal)) * h
                             }
 
-                            val topNormal = yFor(7.8f)
-                            val bottomNormal = yFor(4.0f)
+                            val topNormal = yFor(10.0f)
+                            val bottomNormal = yFor(4.4f)
                             drawRect(
                                 color = MintBg.copy(alpha = 0.85f),
                                 topLeft = Offset(0f, topNormal),
