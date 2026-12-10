@@ -1,6 +1,5 @@
 package com.patten.health
 
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -20,7 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -35,7 +34,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
-// 统一配色方案
 val NavyPrimary = Color(0xFF0A145A)
 val BgLight = Color(0xFFF6F8FC)
 val CardWhite = Color(0xFFFFFFFF)
@@ -54,15 +52,14 @@ fun TopScreenDashboard(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedDayIndex by remember { mutableIntStateOf(6) } // 0..6 对应近7天
+    var selectedDayIndex by remember { mutableIntStateOf(6) }
     var searchQuery by remember { mutableStateOf("") }
     var filterAbnormalOnly by remember { mutableStateOf(false) }
 
-    // 整理近7天每日数据（从6天前到今天）
     val last7DaysData = remember(records) {
         val cal = Calendar.getInstance()
         val sdfDate = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault())
-        val sdfDayLabel = SimpleDateFormat("EE", Locale.ENGLISH) // Mon, Tue...
+        val sdfDayLabel = SimpleDateFormat("EE", Locale.ENGLISH)
         (6 downTo 0).map { offset ->
             val c = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -offset) }
             val dStr = sdfDate.format(c.time)
@@ -80,7 +77,6 @@ fun TopScreenDashboard(
     val inRangeCount = records.take(7).count { it.glucose in 3.9f..7.8f }
     val medTakenDays = last7DaysData.count { it.third.second.second }
 
-    // 过滤右侧近30条记录
     val filteredRecords = remember(records, searchQuery, filterAbnormalOnly) {
         records.filter { r ->
             val matchSearch = searchQuery.isBlank() ||
@@ -100,7 +96,6 @@ fun TopScreenDashboard(
             .background(BgLight)
             .padding(14.dp)
     ) {
-        // 顶部状态栏
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -130,7 +125,6 @@ fun TopScreenDashboard(
                 }
             }
 
-            // 控糖动态洞察条
             val latestHigh = records.firstOrNull { it.glucose > 7.8f }
             Surface(
                 color = CardWhite,
@@ -161,19 +155,16 @@ fun TopScreenDashboard(
             }
         }
 
-        // 主体左右两栏 (左侧 48% 趋势与胶囊 / 右侧 52% 近30条明细)
         Row(
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // ================= 左侧栏 =================
             Column(
                 modifier = Modifier
                     .weight(0.48f)
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // 1. 近7天血糖趋势卡片
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -203,7 +194,6 @@ fun TopScreenDashboard(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        // 选中当日悬浮气泡
                         val activeDay = last7DaysData[selectedDayIndex]
                         val activeRec = activeDay.third.first
                         Box(
@@ -229,7 +219,6 @@ fun TopScreenDashboard(
                             }
                         }
 
-                        // 折线图画布
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -246,13 +235,12 @@ fun TopScreenDashboard(
                                 return h - ((clamped - minVal) / (maxVal - minVal)) * h
                             }
 
-                            // 绘制正常目标区间 (4.0 ~ 7.8 mmol/L) 绿色背景带
                             val topNormal = yFor(7.8f)
                             val bottomNormal = yFor(4.0f)
                             drawRect(
                                 color = MintBg.copy(alpha = 0.85f),
                                 topLeft = Offset(0f, topNormal),
-                                size = androidx.compose.ui.geometry.Size(w, bottomNormal - topNormal)
+                                size = Size(w, bottomNormal - topNormal)
                             )
 
                             val stepX = w / 6f
@@ -275,7 +263,6 @@ fun TopScreenDashboard(
                                 )
                             }
 
-                            // 绘制数据圆点
                             points.forEach { (idx, pt) ->
                                 val isSel = idx == selectedDayIndex
                                 val g = last7DaysData[idx].third.first!!.glucose
@@ -293,7 +280,6 @@ fun TopScreenDashboard(
                             }
                         }
 
-                        // 底部星期圆点选择器 (S M T W T F S)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -320,7 +306,6 @@ fun TopScreenDashboard(
                     }
                 }
 
-                // 2. 每周用药胶囊追踪卡片
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -354,7 +339,6 @@ fun TopScreenDashboard(
                             )
                         }
 
-                        // 7个小胶囊图标
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -386,7 +370,6 @@ fun TopScreenDashboard(
                 }
             }
 
-            // ================= 右侧栏：每日登记记录 (近30条 + 搜索 + 导出) =================
             Surface(
                 modifier = Modifier
                     .weight(0.52f)
@@ -396,7 +379,6 @@ fun TopScreenDashboard(
                 shadowElevation = 2.dp
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    // 标题与一键导出就医按钮
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -444,7 +426,6 @@ fun TopScreenDashboard(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // 搜索框 + 异常筛选胶囊
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -465,17 +446,31 @@ fun TopScreenDashboard(
                                 .height(46.dp)
                         )
 
-                        FilterChip(
-                            selected = filterAbnormalOnly,
-                            onClick = { filterAbnormalOnly = !filterAbnormalOnly },
-                            label = { Text("仅看异常", fontSize = 11.sp) },
-                            shape = RoundedCornerShape(10.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (filterAbnormalOnly) HighBg else BgLight)
+                                .border(
+                                    1.dp,
+                                    if (filterAbnormalOnly) HighCoral else Color(0xFFCBD5E1),
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable { filterAbnormalOnly = !filterAbnormalOnly }
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "仅看异常",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (filterAbnormalOnly) HighCoral else Color(0xFF475569)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // 可滚动记录列表（最多30条）
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
