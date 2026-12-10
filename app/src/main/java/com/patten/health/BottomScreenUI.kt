@@ -25,6 +25,8 @@ import kotlin.math.roundToInt
 
 @Composable
 fun BottomScreenEntry(
+    editingRecord: HealthRecord? = null,
+    onCancelEdit: () -> Unit = {},
     onSaveRecord: (HealthRecord) -> Unit
 ) {
     val context = LocalContext.current
@@ -39,7 +41,6 @@ fun BottomScreenEntry(
     var showKeypad by remember { mutableStateOf(false) }
     var keypadBuffer by remember { mutableStateOf("") }
 
-    // 实时时间显示
     var currentDateStr by remember {
         mutableStateOf(SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(Date()))
     }
@@ -47,10 +48,31 @@ fun BottomScreenEntry(
         mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()))
     }
 
+    // 当上屏点击某条记录的“修改”时，自动回填该记录到下屏各个控件
+    LaunchedEffect(editingRecord) {
+        if (editingRecord != null) {
+            selectedMeal = editingRecord.mealPeriod
+            glucoseValue = editingRecord.glucose
+            medicationTaken = editingRecord.medicationTaken
+            currentDateStr = editingRecord.dateStr
+            currentTimeStr = editingRecord.timeStr
+            val parsedTags = editingRecord.tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            selectedTags = if (parsedTags.isEmpty()) setOf("无异常") else parsedTags
+        } else {
+            val now = Date()
+            currentDateStr = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(now)
+            currentTimeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+            selectedMeal = "午餐后"
+            glucoseValue = 6.5f
+            medicationTaken = true
+            selectedTags = setOf("无异常")
+        }
+    }
+
     val statusStr = evaluateGlucoseStatus(selectedMeal, glucoseValue)
     val isHigh = statusStr == "偏高"
     val isLow = statusStr == "偏低"
-    
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -62,31 +84,52 @@ fun BottomScreenEntry(
                 .fillMaxSize()
                 .clip(RoundedCornerShape(16.dp))
                 .background(CardWhite)
+                .border(
+                    width = if (editingRecord != null) 2.dp else 0.dp,
+                    color = if (editingRecord != null) Color(0xFFF59E0B) else Color.Transparent,
+                    shape = RoundedCornerShape(16.dp)
+                )
                 .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 顶部标题与当前时间
+            // 顶部标题栏（区分“新建记录”与“修改记录”状态）
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "新建记录 / New Log Entry",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = NavyPrimary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (editingRecord != null) "修改已登记记录 / Edit Entry" else "新建记录 / New Log Entry",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (editingRecord != null) Color(0xFFD97706) else NavyPrimary
+                    )
+                    if (editingRecord != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            color = Color(0xFFFEF3C7),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = "编辑模式",
+                                color = Color(0xFFD97706),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
 
                 Surface(
                     color = BgLight,
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.clickable {
-                        // 点击刷新为当前最新系统时间
                         val now = Date()
                         currentDateStr = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(now)
                         currentTimeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-                        Toast.makeText(context, "已同步当前时间", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "已同步当前系统时间", Toast.LENGTH_SHORT).show()
                     }
                 ) {
                     Row(
@@ -135,14 +178,13 @@ fun BottomScreenEntry(
                 }
             }
 
-            // 2. 血糖数值 & 3. 用药情况 (左右并排大卡片)
+            // 2. 血糖数值 & 3. 用药情况
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(145.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 左侧：血糖数值录入
                 Column(modifier = Modifier.weight(0.52f)) {
                     Text("2. 血糖数值 / Blood Glucose", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
                     Spacer(modifier = Modifier.height(6.dp))
@@ -161,7 +203,6 @@ fun BottomScreenEntry(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                // -0.1 按钮
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
@@ -175,7 +216,6 @@ fun BottomScreenEntry(
                                     Text("-0.1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
                                 }
 
-                                // 中央大号数值（点击呼出九宫格小键盘）
                                 Row(
                                     verticalAlignment = Alignment.Bottom,
                                     modifier = Modifier.clickable {
@@ -198,7 +238,6 @@ fun BottomScreenEntry(
                                     )
                                 }
 
-                                // +0.1 按钮
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
@@ -213,7 +252,6 @@ fun BottomScreenEntry(
                                 }
                             }
 
-                            // 实时高低评估标签
                             val statusBg = when {
                                 isHigh -> HighBg
                                 isLow -> Color(0xFFFEF3C7)
@@ -243,7 +281,6 @@ fun BottomScreenEntry(
                     }
                 }
 
-                // 右侧：用药情况双卡片
                 Column(modifier = Modifier.weight(0.48f)) {
                     Text("3. 用药情况 / Medication", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
                     Spacer(modifier = Modifier.height(6.dp))
@@ -251,7 +288,6 @@ fun BottomScreenEntry(
                         modifier = Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // 已按时服药卡片
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
@@ -291,7 +327,6 @@ fun BottomScreenEntry(
                             }
                         }
 
-                        // 未按时服药卡片
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
@@ -375,49 +410,79 @@ fun BottomScreenEntry(
                 }
             }
 
-            // 底部重置与同步主按钮
+            // 底部按钮区（编辑模式下支持“取消修改”与“保存修改并同步”）
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
                     onClick = {
-                        selectedMeal = "午餐后"
-                        glucoseValue = 6.5f
-                        medicationTaken = true
-                        selectedTags = setOf("无异常")
+                        if (editingRecord != null) {
+                            onCancelEdit()
+                        } else {
+                            selectedMeal = "午餐后"
+                            glucoseValue = 6.5f
+                            medicationTaken = true
+                            selectedTags = setOf("无异常")
+                        }
                     },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(0.32f)
                         .height(44.dp)
                 ) {
-                    Text("清空重置 / Reset", fontSize = 12.sp, color = NavyPrimary, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (editingRecord != null) "取消修改 / Cancel" else "清空重置 / Reset",
+                        fontSize = 12.sp,
+                        color = NavyPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
 
                 Button(
                     onClick = {
                         val now = Date()
-                        val record = HealthRecord(
-                            timestamp = now.time,
-                            dateStr = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(now),
-                            timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now),
-                            mealPeriod = selectedMeal,
-                            glucose = glucoseValue,
-                            medicationTaken = medicationTaken,
-                            tags = selectedTags.joinToString(",")
-                        )
+                        val record = if (editingRecord != null) {
+                            // 保留原记录 id 与时间戳，直接覆盖更新
+                            editingRecord.copy(
+                                dateStr = currentDateStr,
+                                timeStr = currentTimeStr,
+                                mealPeriod = selectedMeal,
+                                glucose = glucoseValue,
+                                medicationTaken = medicationTaken,
+                                tags = selectedTags.joinToString(",")
+                            )
+                        } else {
+                            HealthRecord(
+                                timestamp = now.time,
+                                dateStr = currentDateStr,
+                                timeStr = currentTimeStr,
+                                mealPeriod = selectedMeal,
+                                glucose = glucoseValue,
+                                medicationTaken = medicationTaken,
+                                tags = selectedTags.joinToString(",")
+                            )
+                        }
                         onSaveRecord(record)
-                        Toast.makeText(context, "已保存并同步至上屏！", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            if (editingRecord != null) "修改已保存并同步至上屏！" else "已保存并同步至上屏！",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (editingRecord != null) Color(0xFFD97706) else NavyPrimary
+                    ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(0.68f)
                         .height(44.dp)
                 ) {
                     Text(
-                        text = "确认保存并同步至上屏 / Save & Sync ➔",
+                        text = if (editingRecord != null)
+                            "保存修改并同步至上屏 / Update ➔"
+                        else
+                            "确认保存并同步至上屏 / Save & Sync ➔",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
