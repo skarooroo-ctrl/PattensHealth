@@ -55,11 +55,39 @@ fun BottomScreenEntry(
     var showKeypad by remember { mutableStateOf(false) }
     var keypadBuffer by remember { mutableStateOf("") }
 
+    // 纯触控日期与时间选择器状态
+    var showDateTimeDialog by remember { mutableStateOf(false) }
     var currentDateStr by remember {
         mutableStateOf(SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(Date()))
     }
     var currentTimeStr by remember {
         mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()))
+    }
+
+    // 弹窗内部临时编辑的 Calendar 状态
+    var tempCalendar by remember { mutableStateOf(Calendar.getInstance()) }
+
+    fun openDateTimePicker() {
+        val cal = Calendar.getInstance()
+        try {
+            val sdf = SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.getDefault())
+            val parsed = sdf.parse("$currentDateStr $currentTimeStr")
+            if (parsed != null) {
+                cal.time = parsed
+            }
+        } catch (_: Exception) {
+        }
+        tempCalendar = cal
+        showDateTimeDialog = true
+    }
+
+    fun computeTimestampFromStrings(dStr: String, tStr: String): Long {
+        return try {
+            val sdf = SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.getDefault())
+            sdf.parse("$dStr $tStr")?.time ?: System.currentTimeMillis()
+        } catch (_: Exception) {
+            System.currentTimeMillis()
+        }
     }
 
     LaunchedEffect(editingRecord) {
@@ -91,7 +119,7 @@ fun BottomScreenEntry(
             .fillMaxSize()
             .background(BgLight)
     ) {
-        // 下屏纯净马卡龙几何色块与柔和波浪（与上屏视觉语言完全统一）
+        // 下屏纯净马卡龙几何色块与柔和波浪
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -149,6 +177,7 @@ fun BottomScreenEntry(
                 .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
+            // 顶部栏：标题 + 可点击修改的日期/时间胶囊
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -178,21 +207,24 @@ fun BottomScreenEntry(
                     }
                 }
 
+                // 可点击修改的日期与时间胶囊（带编辑小图标提示）
                 Surface(
                     color = BgLight,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.clickable {
-                        val now = Date()
-                        currentDateStr = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(now)
-                        currentTimeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-                        Toast.makeText(context, "已同步当前系统时间", Toast.LENGTH_SHORT).show()
-                    }
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .border(1.dp, Color(0xFFD6D0C4), RoundedCornerShape(12.dp))
+                        .clickable { openDateTimePicker() }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, tint = TextDark, modifier = Modifier.size(16.dp))
+                        Icon(
+                            imageVector = Icons.Default.EditCalendar,
+                            contentDescription = "修改日期和时间",
+                            tint = NavyPrimary,
+                            modifier = Modifier.size(17.dp)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "$currentDateStr  $currentTimeStr",
@@ -200,10 +232,18 @@ fun BottomScreenEntry(
                             fontWeight = FontWeight.Bold,
                             color = TextDark
                         )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "修改",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NavyPrimary
+                        )
                     }
                 }
             }
 
+            // 1. 测糖场景
             Column {
                 Text("1. 测糖场景 / Meal Period", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -236,6 +276,7 @@ fun BottomScreenEntry(
                 }
             }
 
+            // 2. 血糖数值 & 3. 用药情况
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -427,6 +468,7 @@ fun BottomScreenEntry(
                 }
             }
 
+            // 4. 快速备注
             Column {
                 Text("4. 快速备注 / Quick Tags", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -468,6 +510,7 @@ fun BottomScreenEntry(
                 }
             }
 
+            // 底部保存与重置按钮
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -477,6 +520,9 @@ fun BottomScreenEntry(
                         if (editingRecord != null) {
                             onCancelEdit()
                         } else {
+                            val now = Date()
+                            currentDateStr = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(now)
+                            currentTimeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
                             selectedMeal = "午餐后"
                             glucoseValue = 6.5f
                             medicationTaken = true
@@ -498,9 +544,10 @@ fun BottomScreenEntry(
 
                 Button(
                     onClick = {
-                        val now = Date()
+                        val finalTimestamp = computeTimestampFromStrings(currentDateStr, currentTimeStr)
                         val record = if (editingRecord != null) {
                             editingRecord.copy(
+                                timestamp = finalTimestamp,
                                 dateStr = currentDateStr,
                                 timeStr = currentTimeStr,
                                 mealPeriod = selectedMeal,
@@ -510,7 +557,7 @@ fun BottomScreenEntry(
                             )
                         } else {
                             HealthRecord(
-                                timestamp = now.time,
+                                timestamp = finalTimestamp,
                                 dateStr = currentDateStr,
                                 timeStr = currentTimeStr,
                                 mealPeriod = selectedMeal,
@@ -547,6 +594,7 @@ fun BottomScreenEntry(
             }
         }
 
+        // 弹窗 1：直接输入血糖值小键盘
         if (showKeypad) {
             Box(
                 modifier = Modifier
@@ -625,9 +673,290 @@ fun BottomScreenEntry(
                                 showKeypad = false
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary),
-                            modifier = Modifier.fillMaxWidth().height(44.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
                         ) {
                             Text("确定", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 弹窗 2：纯触控日期与时间选择器（支持补录历史日期、修改具体时刻或一键同步此刻）
+        if (showDateTimeDialog) {
+            val previewDate = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(tempCalendar.time)
+            val previewHour = String.format(Locale.US, "%02d", tempCalendar.get(Calendar.HOUR_OF_DAY))
+            val previewMin = String.format(Locale.US, "%02d", tempCalendar.get(Calendar.MINUTE))
+
+            fun shiftCalendar(field: Int, amount: Int) {
+                val next = (tempCalendar.clone() as Calendar).apply { add(field, amount) }
+                tempCalendar = next
+            }
+
+            fun setRelativeDay(daysAgo: Int) {
+                val now = Calendar.getInstance()
+                val next = (tempCalendar.clone() as Calendar).apply {
+                    set(Calendar.YEAR, now.get(Calendar.YEAR))
+                    set(Calendar.DAY_OF_YEAR, now.get(Calendar.DAY_OF_YEAR))
+                    add(Calendar.DAY_OF_YEAR, -daysAgo)
+                }
+                tempCalendar = next
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable { showDateTimeDialog = false },
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = CardWhite,
+                    modifier = Modifier
+                        .width(420.dp)
+                        .clickable(enabled = false) {}
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // 标题栏与“同步此刻”按钮
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("调整测糖日期与时间", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                            Surface(
+                                color = MintBg,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.clickable {
+                                    tempCalendar = Calendar.getInstance()
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.MyLocation, contentDescription = null, tint = NavyPrimary, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("同步此刻", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
+                                }
+                            }
+                        }
+
+                        // 日期调整区（快捷：前天/昨天/今天 + 前一天/后一天步进）
+                        Surface(
+                            color = BgLight,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFFEDE8DF))
+                                            .clickable { shiftCalendar(Calendar.DAY_OF_YEAR, -1) }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("-1 天", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                    }
+
+                                    Text(
+                                        text = previewDate,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = TextDark
+                                    )
+
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFFEDE8DF))
+                                            .clickable { shiftCalendar(Calendar.DAY_OF_YEAR, 1) }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("+1 天", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(2 to "前天", 1 to "昨天", 0 to "今天").forEach { (ago, label) ->
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(CardWhite)
+                                                .border(1.dp, Color(0xFFE2DDD4), RoundedCornerShape(8.dp))
+                                                .clickable { setRelativeDay(ago) }
+                                                .padding(vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 时间调整区（小时 & 分钟独立步进）
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // 小时调整
+                            Surface(
+                                color = BgLight,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text("小时 (Hour)", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFFEDE8DF))
+                                                .clickable { shiftCalendar(Calendar.HOUR_OF_DAY, -1) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("-1", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                        }
+                                        Text(previewHour, fontSize = 24.sp, fontWeight = FontWeight.Black, color = TextDark)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFFEDE8DF))
+                                                .clickable { shiftCalendar(Calendar.HOUR_OF_DAY, 1) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("+1", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 分钟调整（支持 -5 / -1 / +1 / +5）
+                            Surface(
+                                color = BgLight,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1.3f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text("分钟 (Minute)", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFFEDE8DF))
+                                                    .clickable { shiftCalendar(Calendar.MINUTE, -5) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("-5", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFFEDE8DF))
+                                                    .clickable { shiftCalendar(Calendar.MINUTE, -1) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("-1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                            }
+                                        }
+
+                                        Text(previewMin, fontSize = 24.sp, fontWeight = FontWeight.Black, color = TextDark)
+
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFFEDE8DF))
+                                                    .clickable { shiftCalendar(Calendar.MINUTE, 1) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("+1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFFEDE8DF))
+                                                    .clickable { shiftCalendar(Calendar.MINUTE, 5) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("+5", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 底部取消 / 确认按钮
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showDateTimeDialog = false },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(0.35f)
+                                    .height(42.dp)
+                            ) {
+                                Text("取消", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                            }
+                            Button(
+                                onClick = {
+                                    currentDateStr = previewDate
+                                    currentTimeStr = "$previewHour:$previewMin"
+                                    showDateTimeDialog = false
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(0.65f)
+                                    .height(42.dp)
+                            ) {
+                                Text("确认使用该时间", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
                         }
                     }
                 }
