@@ -131,27 +131,14 @@ fun TopScreenDashboard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                 Image(
-                     painter = painterResource(id = R.drawable.pattens_logo),
-                     contentDescription = "Patten Go Logo",
-                     modifier = Modifier
-                         .height(56.dp)
-                         .widthIn(min = 140.dp, max = 220.dp),
-                     contentScale = ContentScale.FillHeight
-                 )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Surface(
-                        color = NavyPrimary.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = "RP DUO 双屏健康控制台",
-                            color = NavyPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                Image(
+                    painter = painterResource(id = R.drawable.pattens_logo),
+                    contentDescription = "Patten Go Logo",
+                    modifier = Modifier
+                        .height(56.dp)
+                        .widthIn(min = 140.dp, max = 260.dp),
+                    contentScale = ContentScale.FillHeight
+                )
                     }
                 }
 
