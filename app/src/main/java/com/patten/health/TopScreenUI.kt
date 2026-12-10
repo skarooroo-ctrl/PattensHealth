@@ -43,7 +43,10 @@ val MintGreen = Color(0xFF28B485)
 val MintBg = Color(0xFFE6F7F1)
 val HighCoral = Color(0xFFD94E67)
 val HighBg = Color(0xFFFDECEF)
-val LineBlue = Color(0xFF5B8FF9)
+val LineOrange = Color(0xFFF57C00)
+val LineOrangeLight = Color(0xFFFFB74D)
+val LineGreen = Color(0xFF2E7D32)
+val LineGreenLight = Color(0xFF81C784)
 
 @Composable
 fun TopScreenDashboard(
@@ -83,6 +86,7 @@ fun TopScreenDashboard(
         }
     }
 
+    // 提取近7天每日数据：计算每日最高值、最低值、次数和均值
     val last7DaysData = remember(records) {
         val cal = Calendar.getInstance()
         val sdfDate = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault())
@@ -92,17 +96,20 @@ fun TopScreenDashboard(
             val dStr = sdfDate.format(c.time)
             val label = sdfDayLabel.format(c.time).take(1).uppercase()
             val dayRecords = records.filter { it.dateStr == dStr }
+            val count = dayRecords.size
+            val maxVal = if (dayRecords.isNotEmpty()) dayRecords.maxOf { it.glucose } else null
+            val minVal = if (dayRecords.isNotEmpty()) dayRecords.minOf { it.glucose } else null
             val avg = if (dayRecords.isNotEmpty()) dayRecords.map { it.glucose }.average().toFloat() else null
-            val latest = dayRecords.firstOrNull()
             val medOk = dayRecords.any { it.medicationTaken }
-            Triple(label, dStr, Pair(latest, avg to medOk))
+            // Triple 结构：(星期缩写, 日期字符串, (统计数据: max, min, avg, count, medOk))
+            Triple(label, dStr, quintuple(maxVal, minVal, avg, count, medOk))
         }
     }
 
-    val validValues = last7DaysData.mapNotNull { it.third.second.first }
+    val validValues = last7DaysData.mapNotNull { it.third.third }
     val weeklyAvg = if (validValues.isNotEmpty()) validValues.average().toFloat() else 0f
     val inRangeCount = records.take(7).count { evaluateGlucoseStatus(it.mealPeriod, it.glucose) == "正常" }
-    val medTakenDays = last7DaysData.count { it.third.second.second }
+    val medTakenDays = last7DaysData.count { it.third.fifth }
 
     val availableDates = remember(records) {
         records.map { it.dateStr }.distinct()
@@ -195,13 +202,13 @@ fun TopScreenDashboard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "近7天血糖趋势 (mmol/L)",
+                                    text = "近7天血糖波动趋势 (mmol/L)",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = NavyPrimary
                                 )
                                 Text(
-                                    text = "均值: ${String.format(Locale.US, "%.1f", weeklyAvg)} | 达标: $inRangeCount/7",
+                                    text = "7天均值: ${String.format(Locale.US, "%.1f", weeklyAvg)} | 达标: $inRangeCount/7",
                                     fontSize = 11.sp,
                                     color = Color(0xFF64748B)
                                 )
@@ -210,7 +217,7 @@ fun TopScreenDashboard(
                             Spacer(modifier = Modifier.height(6.dp))
 
                             val activeDay = last7DaysData[selectedDayIndex]
-                            val activeRec = activeDay.third.first
+                            val (dMax, dMin, dAvg, dCount, _) = activeDay.third
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -222,8 +229,8 @@ fun TopScreenDashboard(
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
-                                        text = if (activeRec != null)
-                                            "${activeDay.second} ${activeRec.timeStr} · ${activeRec.glucose} mmol/L (${activeRec.mealPeriod})"
+                                        text = if (dCount > 0)
+                                            "${activeDay.second} · 全天测 ${dCount} 次 (最低 ${String.format(Locale.US, "%.1f", dMin ?: 0f)} ~ 最高 ${String.format(Locale.US, "%.1f", dMax ?: 0f)})"
                                         else
                                             "${activeDay.second} · 暂无血糖登记",
                                         color = Color.White,
@@ -250,47 +257,102 @@ fun TopScreenDashboard(
                                     return h - ((clamped - minVal) / (maxVal - minVal)) * h
                                 }
 
+                                // 8年糖友安全达标背景带 (4.4 ~ 10.0 mmol/L)
                                 val topNormal = yFor(10.0f)
                                 val bottomNormal = yFor(4.4f)
                                 drawRect(
-                                    color = MintBg.copy(alpha = 0.85f),
+                                    color = MintBg.copy(alpha = 0.6f),
                                     topLeft = Offset(0f, topNormal),
                                     size = Size(w, bottomNormal - topNormal)
                                 )
 
                                 val stepX = w / 6f
-                                val points = last7DaysData.mapIndexedNotNull { idx, item ->
-                                    val g = item.third.first?.glucose
-                                    if (g != null) Pair(idx, Offset(idx * stepX, yFor(g))) else null
+
+                                val maxPoints = mutableListOf<Pair<Int, Offset>>()
+                                val minPoints = mutableListOf<Pair<Int, Offset>>()
+
+                                last7DaysData.forEachIndexed { idx, item ->
+                                    val mx = item.third.first
+                                    val mn = item.third.second
+                                    val x = idx * stepX
+                                    if (mx != null && mn != null) {
+                                        maxPoints.add(Pair(idx, Offset(x, yFor(mx))))
+                                        minPoints.add(Pair(idx, Offset(x, yFor(mn))))
+                                    }
                                 }
 
-                                if (points.size >= 2) {
-                                    val path = Path().apply {
-                                        moveTo(points.first().second.x, points.first().second.y)
-                                        for (i in 1 until points.size) {
-                                            lineTo(points[i].second.x, points[i].second.y)
+                                // 1. 绘制每日最高点与最低点之间的浅色波动区间阴影
+                                last7DaysData.forEachIndexed { idx, item ->
+                                    val mx = item.third.first
+                                    val mn = item.third.second
+                                    if (mx != null && mn != null) {
+                                        val x = idx * stepX
+                                        val yMax = yFor(mx)
+                                        val yMin = yFor(mn)
+                                        drawLine(
+                                            color = Color(0xFFE2E8F0),
+                                            start = Offset(x, yMax),
+                                            end = Offset(x, yMin),
+                                            strokeWidth = 3.dp.toPx()
+                                        )
+                                    }
+                                }
+
+                                // 2. 绘制最高血糖曲线（橙色）
+                                if (maxPoints.size >= 2) {
+                                    val pathMax = Path().apply {
+                                        moveTo(maxPoints.first().second.x, maxPoints.first().second.y)
+                                        for (i in 1 until maxPoints.size) {
+                                            lineTo(maxPoints[i].second.x, maxPoints[i].second.y)
                                         }
                                     }
                                     drawPath(
-                                        path = path,
-                                        color = LineBlue,
-                                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                                        path = pathMax,
+                                        color = LineOrangeLight,
+                                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
                                     )
                                 }
 
-                                points.forEach { (idx, pt) ->
+                                // 3. 绘制最低血糖曲线（绿色）
+                                if (minPoints.size >= 2) {
+                                    val pathMin = Path().apply {
+                                        moveTo(minPoints.first().second.x, minPoints.first().second.y)
+                                        for (i in 1 until minPoints.size) {
+                                            lineTo(minPoints[i].second.x, minPoints[i].second.y)
+                                        }
+                                    }
+                                    drawPath(
+                                        path = pathMin,
+                                        color = LineGreenLight,
+                                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                                    )
+                                }
+
+                                // 4. 绘制各节点圆点
+                                maxPoints.forEach { (idx, pt) ->
                                     val isSel = idx == selectedDayIndex
-                                    val rec = last7DaysData[idx].third.first!!
-                                    val isHigh = evaluateGlucoseStatus(rec.mealPeriod, rec.glucose) == "偏高"
-                                    val dotColor = if (isHigh) HighCoral else LineBlue
                                     drawCircle(
                                         color = Color.White,
-                                        radius = if (isSel) 7.dp.toPx() else 5.dp.toPx(),
+                                        radius = if (isSel) 6.dp.toPx() else 4.5.dp.toPx(),
                                         center = pt
                                     )
                                     drawCircle(
-                                        color = dotColor,
-                                        radius = if (isSel) 5.dp.toPx() else 3.5.dp.toPx(),
+                                        color = LineOrange,
+                                        radius = if (isSel) 4.dp.toPx() else 3.dp.toPx(),
+                                        center = pt
+                                    )
+                                }
+
+                                minPoints.forEach { (idx, pt) ->
+                                    val isSel = idx == selectedDayIndex
+                                    drawCircle(
+                                        color = Color.White,
+                                        radius = if (isSel) 6.dp.toPx() else 4.5.dp.toPx(),
+                                        center = pt
+                                    )
+                                    drawCircle(
+                                        color = LineGreen,
+                                        radius = if (isSel) 4.dp.toPx() else 3.dp.toPx(),
                                         center = pt
                                     )
                                 }
@@ -361,7 +423,7 @@ fun TopScreenDashboard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 last7DaysData.forEachIndexed { idx, item ->
-                                    val taken = item.third.second.second
+                                    val taken = item.third.fifth
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier.clickable { selectedDayIndex = idx }
@@ -822,3 +884,7 @@ fun TopScreenDashboard(
         }
     }
 }
+
+// 辅助五元组结构体：最高值、最低值、均值、次数、是否用药
+data class Quintuple<A, B, C, D, E>(val first: A, val second: B, val third: C, val fourth: D, val fifth: E)
+fun <A, B, C, D, E> quintuple(a: A, b: B, c: C, d: D, e: E): Quintuple<A, B, C, D, E> = Quintuple(a, b, c, d, e)
