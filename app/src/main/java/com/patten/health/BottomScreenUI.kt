@@ -47,9 +47,10 @@ fun BottomScreenEntry(
         mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()))
     }
 
-    val isHigh = (selectedMeal == "空腹" && glucoseValue > 6.1f) || (selectedMeal != "空腹" && glucoseValue > 7.8f)
-    val isLow = glucoseValue < 3.9f
-
+    val statusStr = evaluateGlucoseStatus(selectedMeal, glucoseValue)
+    val isHigh = statusStr == "偏高"
+    val isLow = statusStr == "偏低"
+    
     Box(
         modifier = Modifier
             .fillMaxSize()
