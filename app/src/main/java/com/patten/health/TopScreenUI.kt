@@ -36,11 +36,13 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
-// MindfulMe 暖米白 + 深松绿清新主题色板（全应用上下屏自动同步）
-val NavyPrimary = Color(0xFF146159)      // 深松绿主色（标题、主按钮、激活态）
-val BgLight = Color(0xFFFAF7F2)          // 暖米白画布背景（消除冷灰感）
-val CardWhite = Color(0xFFFFFFFF)        // 纯净卡片底色
-val MintGreen = Color(0xFF2A9D8F)        // 柔和鼠尾草绿（达标、按时用药）
+// 高对比度暖米白清新色板：文字恢复深炭黑，仅主按钮与状态点缀用深松绿
+val TextDark = Color(0xFF18181B)         // 主标题、大号数值、核心文字（清晰深炭黑）
+val TextSecondary = Color(0xFF52525B)    // 次级说明文字（中性深灰）
+val NavyPrimary = Color(0xFF146159)      // 仅用于核心主按钮与高亮胶囊底色（深松绿）
+val BgLight = Color(0xFFFAF7F2)          // 暖米白画布背景（明亮清爽）
+val CardWhite = Color(0xFFFFFFFF)        // 纯白卡片底色
+val MintGreen = Color(0xFF2A9D8F)        // 鼠尾草绿（达标、按时用药图标）
 val MintBg = Color(0xFFE4F4EE)           // 浅薄荷绿底色
 val HighCoral = Color(0xFFE06D53)        // 暖珊瑚桃（偏高预警）
 val HighBg = Color(0xFFFDECE8)           // 浅蜜桃粉底色
@@ -173,7 +175,7 @@ fun TopScreenDashboard(
                             else
                                 "控糖洞察：近期血糖波动平稳（8年糖友标准），请继续保持规律作息与用药",
                             fontSize = 11.sp,
-                            color = Color(0xFF2D3A3A),
+                            color = TextDark,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -208,12 +210,12 @@ fun TopScreenDashboard(
                                     text = "近7天血糖波动趋势 (mmol/L)",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = NavyPrimary
+                                    color = TextDark
                                 )
                                 Text(
                                     text = "7天均值: ${String.format(Locale.US, "%.1f", weeklyAvg)} | 达标: $inRangeCount/7",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF6B7B78)
+                                    color = TextSecondary
                                 )
                             }
 
@@ -370,7 +372,7 @@ fun TopScreenDashboard(
                                     ) {
                                         Text(
                                             text = item.first,
-                                            color = if (isSelected) Color.White else Color(0xFF4A5956),
+                                            color = if (isSelected) Color.White else TextDark,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -403,7 +405,7 @@ fun TopScreenDashboard(
                                     text = "每周用药跟踪 / Medication",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = NavyPrimary
+                                    color = TextDark
                                 )
                                 Text(
                                     text = "$medTakenDays/7 天已按时服药",
@@ -435,7 +437,7 @@ fun TopScreenDashboard(
                                             text = item.first,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (taken) NavyPrimary else Color(0xFF949E9B)
+                                            color = if (taken) TextDark else TextSecondary
                                         )
                                     }
                                 }
@@ -462,7 +464,7 @@ fun TopScreenDashboard(
                                 text = "血糖记录明细 (${filteredRecords.size}/30)",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = NavyPrimary
+                                color = TextDark
                             )
 
                             Button(
@@ -475,13 +477,13 @@ fun TopScreenDashboard(
                                 Icon(
                                     imageVector = Icons.Default.IosShare,
                                     contentDescription = null,
-                                    tint = NavyPrimary,
+                                    tint = TextDark,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "导出数据 (供就医)",
-                                    color = NavyPrimary,
+                                    color = TextDark,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -515,14 +517,14 @@ fun TopScreenDashboard(
                                     Icon(
                                         imageVector = Icons.Default.CalendarMonth,
                                         contentDescription = null,
-                                        tint = NavyPrimary,
+                                        tint = TextDark,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = selectedFilterDate ?: "点击选择日期查看记录 (全部)",
                                         fontSize = 12.sp,
-                                        color = if (selectedFilterDate != null) NavyPrimary else Color(0xFF6B7B78),
+                                        color = if (selectedFilterDate != null) TextDark else TextSecondary,
                                         fontWeight = if (selectedFilterDate != null) FontWeight.Bold else FontWeight.Normal
                                     )
                                 }
@@ -531,7 +533,7 @@ fun TopScreenDashboard(
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "清除日期筛选",
-                                        tint = Color(0xFF6B7B78),
+                                        tint = TextSecondary,
                                         modifier = Modifier
                                             .size(16.dp)
                                             .clickable { selectedFilterDate = null }
@@ -557,7 +559,7 @@ fun TopScreenDashboard(
                                     text = "仅看异常",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (filterAbnormalOnly) HighCoral else Color(0xFF4A5956)
+                                    color = if (filterAbnormalOnly) HighCoral else TextDark
                                 )
                             }
                         }
@@ -580,7 +582,7 @@ fun TopScreenDashboard(
                                 val valColor = when {
                                     isHigh -> HighCoral
                                     isLow -> LineOrange
-                                    else -> NavyPrimary
+                                    else -> TextDark
                                 }
                                 val badgeText = when {
                                     isHigh -> "偏高 ▲"
@@ -602,7 +604,7 @@ fun TopScreenDashboard(
                                             Text(
                                                 text = "${item.dateStr} ${item.timeStr}",
                                                 fontSize = 12.sp,
-                                                color = Color(0xFF3E4C49),
+                                                color = TextSecondary,
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
@@ -610,14 +612,14 @@ fun TopScreenDashboard(
                                                 text = item.mealPeriod,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = NavyPrimary
+                                                color = TextDark
                                             )
                                         }
                                         if (item.tags.isNotBlank() && item.tags != "无异常") {
                                             Text(
                                                 text = "备注: ${item.tags}",
                                                 fontSize = 10.sp,
-                                                color = Color(0xFF6B7B78)
+                                                color = TextSecondary
                                             )
                                         }
                                     }
@@ -652,7 +654,7 @@ fun TopScreenDashboard(
                                                 Icon(
                                                     imageVector = Icons.Default.MoreVert,
                                                     contentDescription = "更多操作",
-                                                    tint = Color(0xFF6B7B78),
+                                                    tint = TextSecondary,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
@@ -662,9 +664,9 @@ fun TopScreenDashboard(
                                                 onDismissRequest = { expandedMenuRecordId = null }
                                             ) {
                                                 DropdownMenuItem(
-                                                    text = { Text("修改", fontSize = 13.sp, color = NavyPrimary, fontWeight = FontWeight.Bold) },
+                                                    text = { Text("修改", fontSize = 13.sp, color = TextDark, fontWeight = FontWeight.Bold) },
                                                     leadingIcon = {
-                                                        Icon(Icons.Default.Edit, contentDescription = null, tint = NavyPrimary, modifier = Modifier.size(16.dp))
+                                                        Icon(Icons.Default.Edit, contentDescription = null, tint = TextDark, modifier = Modifier.size(16.dp))
                                                     },
                                                     onClick = {
                                                         expandedMenuRecordId = null
@@ -715,7 +717,7 @@ fun TopScreenDashboard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("选择要查看的日期", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
+                            Text("选择要查看的日期", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextDark)
                             IconButton(onClick = { showDatePickerDialog = false }, modifier = Modifier.size(24.dp)) {
                                 Icon(Icons.Default.Close, contentDescription = null)
                             }
@@ -735,7 +737,7 @@ fun TopScreenDashboard(
                         ) {
                             Text(
                                 text = "查看全部日期 (${records.size} 条记录)",
-                                color = if (selectedFilterDate == null) Color.White else NavyPrimary,
+                                color = if (selectedFilterDate == null) Color.White else TextDark,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -762,13 +764,13 @@ fun TopScreenDashboard(
                                 ) {
                                     Text(
                                         text = dateOption,
-                                        color = if (isSelected) Color.White else Color(0xFF2D3A3A),
+                                        color = if (isSelected) Color.White else TextDark,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = "$count 条记录",
-                                        color = if (isSelected) Color.White.copy(alpha = 0.85f) else Color(0xFF6B7B78),
+                                        color = if (isSelected) Color.White.copy(alpha = 0.85f) else TextSecondary,
                                         fontSize = 12.sp
                                     )
                                 }
@@ -800,14 +802,14 @@ fun TopScreenDashboard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("导出血糖记录 (CSV表格)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
+                            Text("导出血糖记录 (CSV表格)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextDark)
                             IconButton(onClick = { showExportRangeDialog = false }, modifier = Modifier.size(24.dp)) {
                                 Icon(Icons.Default.Close, contentDescription = null)
                             }
                         }
 
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text("请选择需要导出给医生查看的时间段：", fontSize = 12.sp, color = Color(0xFF6B7B78))
+                        Text("请选择需要导出给医生查看的时间段：", fontSize = 12.sp, color = TextSecondary)
                         Spacer(modifier = Modifier.height(12.dp))
 
                         val ranges = listOf(
@@ -835,8 +837,8 @@ fun TopScreenDashboard(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column {
-                                    Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NavyPrimary)
-                                    Text(desc, fontSize = 11.sp, color = Color(0xFF6B7B78))
+                                    Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                                    Text(desc, fontSize = 11.sp, color = TextSecondary)
                                 }
                                 if (active) {
                                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MintGreen)
