@@ -64,7 +64,6 @@ fun TopScreenDashboard(
     var exportRangeOption by remember { mutableStateOf("30D") }
     var pendingExportRecords by remember { mutableStateOf<List<HealthRecord>>(emptyList()) }
 
-    // 记录当前展开三点菜单的条目 ID
     var expandedMenuRecordId by remember { mutableStateOf<Int?>(null) }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
@@ -400,7 +399,6 @@ fun TopScreenDashboard(
                     }
                 }
 
-                // 右侧栏：每日登记记录
                 Surface(
                     modifier = Modifier
                         .weight(0.52f)
@@ -601,7 +599,6 @@ fun TopScreenDashboard(
                                         }
                                         Spacer(modifier = Modifier.width(4.dp))
 
-                                        // 竖排三点更多操作按钮（修改 / 删除）
                                         Box {
                                             IconButton(
                                                 onClick = { expandedMenuRecordId = item.id },
