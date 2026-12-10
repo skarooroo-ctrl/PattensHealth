@@ -4,12 +4,15 @@ import android.app.ActivityOptions
 import android.app.Presentation
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Tab
@@ -29,11 +32,20 @@ class MainActivity : ComponentActivity() {
 
     private var secondaryPresentation: BottomScreenPresentation? = null
     private lateinit var dao: HealthDao
-
-    // 上下屏共享的“当前正在编辑的记录”状态（null 表示新建模式）
     private var editingRecordState = mutableStateOf<HealthRecord?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 开启全屏沉浸（状态栏和底部操作条背景完全透明，图标自动深色，彻底消除上下灰黑边）
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                AndroidColor.TRANSPARENT,
+                AndroidColor.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                AndroidColor.TRANSPARENT,
+                AndroidColor.TRANSPARENT
+            )
+        )
         super.onCreate(savedInstanceState)
 
         val currentDisplayId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -58,7 +70,6 @@ class MainActivity : ComponentActivity() {
         val db = AppDatabase.getDatabase(this)
         dao = db.healthDao()
 
-        // 首次启动仅预置 1 条案例数据
         lifecycleScope.launch {
             if (dao.getCount() == 0) {
                 val now = Date()
