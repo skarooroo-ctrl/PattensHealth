@@ -34,6 +34,16 @@ fun BottomScreenEntry(
     val mealOptions = listOf("空腹", "早餐后", "午餐前", "午餐后", "晚餐前", "晚餐后", "睡前", "随机")
     val tagOptions = listOf("无异常", "饮食多糖", "运动后", "身体不适", "测前饮水", "补充记录")
 
+    // 为备注标签匹配参考图里的柔和马卡龙色调
+    fun pastelColorForTag(tag: String): Color = when (tag) {
+        "无异常" -> Color(0xFFE4F4EE)     // 柔和薄荷绿
+        "饮食多糖" -> Color(0xFFFEF0DF)   // 暖杏蜜桃色
+        "运动后" -> Color(0xFFE4F1FE)     // 晴空浅蓝
+        "身体不适" -> Color(0xFFFDECE8)   // 柔和珊瑚粉
+        "测前饮水" -> Color(0xFFEDE8F9)   // 薰衣草浅紫
+        else -> Color(0xFFF3EFE6)         // 暖米色
+    }
+
     var selectedMeal by remember { mutableStateOf("午餐后") }
     var glucoseValue by remember { mutableFloatStateOf(6.5f) }
     var medicationTaken by remember { mutableStateOf(true) }
@@ -76,17 +86,18 @@ fun BottomScreenEntry(
         modifier = Modifier
             .fillMaxSize()
             .background(BgLight)
+            .systemBarsPadding()
             .padding(14.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(CardWhite)
                 .border(
                     width = if (editingRecord != null) 2.dp else 0.dp,
-                    color = if (editingRecord != null) Color(0xFFF59E0B) else Color.Transparent,
-                    shape = RoundedCornerShape(16.dp)
+                    color = if (editingRecord != null) LineOrange else Color.Transparent,
+                    shape = RoundedCornerShape(18.dp)
                 )
                 .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
@@ -101,17 +112,17 @@ fun BottomScreenEntry(
                         text = if (editingRecord != null) "修改已登记记录 / Edit Entry" else "新建记录 / New Log Entry",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (editingRecord != null) Color(0xFFD97706) else NavyPrimary
+                        color = if (editingRecord != null) LineOrange else NavyPrimary
                     )
                     if (editingRecord != null) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
-                            color = Color(0xFFFEF3C7),
+                            color = Color(0xFFFEF0DF),
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
                                 text = "编辑模式",
-                                color = Color(0xFFD97706),
+                                color = LineOrange,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -122,7 +133,7 @@ fun BottomScreenEntry(
 
                 Surface(
                     color = BgLight,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.clickable {
                         val now = Date()
                         currentDateStr = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(now)
@@ -168,7 +179,7 @@ fun BottomScreenEntry(
                                 text = if (active) "✓ $meal" else meal,
                                 fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = if (active) Color.White else Color(0xFF334155)
+                                color = if (active) Color.White else Color(0xFF3E4C49)
                             )
                         }
                     }
@@ -203,7 +214,7 @@ fun BottomScreenEntry(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFE2E8F0))
+                                        .background(Color(0xFFEDE8DF))
                                         .clickable {
                                             glucoseValue = ((glucoseValue - 0.1f).coerceAtLeast(1.0f) * 10).roundToInt() / 10f
                                         },
@@ -229,7 +240,7 @@ fun BottomScreenEntry(
                                     Text(
                                         text = "mmol/L",
                                         fontSize = 12.sp,
-                                        color = Color(0xFF64748B),
+                                        color = Color(0xFF6B7B78),
                                         modifier = Modifier.padding(bottom = 6.dp)
                                     )
                                 }
@@ -238,7 +249,7 @@ fun BottomScreenEntry(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFE2E8F0))
+                                        .background(Color(0xFFEDE8DF))
                                         .clickable {
                                             glucoseValue = ((glucoseValue + 0.1f).coerceAtMost(33.3f) * 10).roundToInt() / 10f
                                         },
@@ -250,12 +261,12 @@ fun BottomScreenEntry(
 
                             val statusBg = when {
                                 isHigh -> HighBg
-                                isLow -> Color(0xFFFEF3C7)
+                                isLow -> Color(0xFFFEF0DF)
                                 else -> MintBg
                             }
                             val statusColor = when {
                                 isHigh -> HighCoral
-                                isLow -> Color(0xFFD97706)
+                                isLow -> LineOrange
                                 else -> MintGreen
                             }
                             val statusLabel = when {
@@ -290,7 +301,7 @@ fun BottomScreenEntry(
                                 .fillMaxHeight()
                                 .border(
                                     width = if (medicationTaken) 2.dp else 1.dp,
-                                    color = if (medicationTaken) MintGreen else Color(0xFFE2E8F0),
+                                    color = if (medicationTaken) MintGreen else Color(0xFFE2DDD4),
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 .clickable { medicationTaken = true },
@@ -305,7 +316,7 @@ fun BottomScreenEntry(
                                 Icon(
                                     imageVector = Icons.Default.Medication,
                                     contentDescription = null,
-                                    tint = if (medicationTaken) MintGreen else Color(0xFF94A3B8),
+                                    tint = if (medicationTaken) MintGreen else Color(0xFF949E9B),
                                     modifier = Modifier.size(30.dp)
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -313,12 +324,12 @@ fun BottomScreenEntry(
                                     text = "已按时服药",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (medicationTaken) NavyPrimary else Color(0xFF64748B)
+                                    color = if (medicationTaken) NavyPrimary else Color(0xFF6B7B78)
                                 )
                                 Text(
                                     text = "On Time",
                                     fontSize = 10.sp,
-                                    color = if (medicationTaken) MintGreen else Color(0xFF94A3B8)
+                                    color = if (medicationTaken) MintGreen else Color(0xFF949E9B)
                                 )
                             }
                         }
@@ -329,11 +340,11 @@ fun BottomScreenEntry(
                                 .fillMaxHeight()
                                 .border(
                                     width = if (!medicationTaken) 2.dp else 1.dp,
-                                    color = if (!medicationTaken) Color(0xFF64748B) else Color(0xFFE2E8F0),
+                                    color = if (!medicationTaken) Color(0xFF6B7B78) else Color(0xFFE2DDD4),
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 .clickable { medicationTaken = false },
-                            color = if (!medicationTaken) Color(0xFFE2E8F0) else BgLight,
+                            color = if (!medicationTaken) Color(0xFFEDE8DF) else BgLight,
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Column(
@@ -344,7 +355,7 @@ fun BottomScreenEntry(
                                 Icon(
                                     imageVector = Icons.Default.Medication,
                                     contentDescription = null,
-                                    tint = Color(0xFF94A3B8),
+                                    tint = Color(0xFF949E9B),
                                     modifier = Modifier.size(30.dp)
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -352,12 +363,12 @@ fun BottomScreenEntry(
                                     text = "未按时服药",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (!medicationTaken) NavyPrimary else Color(0xFF64748B)
+                                    color = if (!medicationTaken) NavyPrimary else Color(0xFF6B7B78)
                                 )
                                 Text(
                                     text = "Missed / 漏服",
                                     fontSize = 10.sp,
-                                    color = Color(0xFF64748B)
+                                    color = Color(0xFF6B7B78)
                                 )
                             }
                         }
@@ -374,12 +385,13 @@ fun BottomScreenEntry(
                 ) {
                     tagOptions.forEach { tag ->
                         val active = selectedTags.contains(tag)
+                        val chipBg = if (active) pastelColorForTag(tag) else BgLight
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (active) NavyPrimary.copy(alpha = 0.12f) else BgLight)
+                                .background(chipBg)
                                 .border(
-                                    1.dp,
+                                    1.2.dp,
                                     if (active) NavyPrimary else Color.Transparent,
                                     RoundedCornerShape(16.dp)
                                 )
@@ -398,7 +410,7 @@ fun BottomScreenEntry(
                                 text = tag,
                                 fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                color = if (active) NavyPrimary else Color(0xFF475569)
+                                color = if (active) NavyPrimary else Color(0xFF4A5956)
                             )
                         }
                     }
@@ -420,7 +432,7 @@ fun BottomScreenEntry(
                             selectedTags = setOf("无异常")
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(0.32f)
                         .height(44.dp)
@@ -464,9 +476,9 @@ fun BottomScreenEntry(
                         ).show()
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (editingRecord != null) Color(0xFFD97706) else NavyPrimary
+                        containerColor = if (editingRecord != null) LineOrange else NavyPrimary
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(0.68f)
                         .height(44.dp)
@@ -488,7 +500,7 @@ fun BottomScreenEntry(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(Color.Black.copy(alpha = 0.4f))
                     .clickable { showKeypad = false },
                 contentAlignment = Alignment.Center
             ) {
